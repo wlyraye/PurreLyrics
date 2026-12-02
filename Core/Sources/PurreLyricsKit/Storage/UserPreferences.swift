@@ -1,0 +1,187 @@
+import Foundation
+import Observation
+
+/// App-specific language override persisted via macOS's standard `AppleLanguages` user defaults key.
+public enum AppLanguage: String, CaseIterable, Identifiable, Sendable {
+    case system
+    case english = "en"
+    case simplifiedChinese = "zh-Hans"
+
+    public var id: Self { self }
+    public static let appleLanguagesKey = "AppleLanguages"
+
+    public static func current(
+        in defaults: UserDefaults = .standard,
+        domainName: String? = Bundle.main.bundleIdentifier
+    ) -> AppLanguage {
+        let stored: [String]?
+        if let domainName {
+            stored = defaults.persistentDomain(forName: domainName)?[appleLanguagesKey] as? [String]
+        } else {
+            stored = defaults.stringArray(forKey: appleLanguagesKey)
+        }
+        return from(appleLanguages: stored)
+    }
+
+    public static func from(appleLanguages: [String]?) -> AppLanguage {
+        guard let first = appleLanguages?.first?.lowercased(), !first.isEmpty else { return .system }
+        if first.hasPrefix("zh") { return .simplifiedChinese }
+        if first.hasPrefix("en") { return .english }
+        return .system
+    }
+
+    public func apply(to defaults: UserDefaults = .standard) {
+        switch self {
+        case .system:
+            defaults.removeObject(forKey: Self.appleLanguagesKey)
+        case .english:
+            defaults.set(["en"], forKey: Self.appleLanguagesKey)
+        case .simplifiedChinese:
+            defaults.set(["zh-Hans"], forKey: Self.appleLanguagesKey)
+        }
+        defaults.synchronize()
+    }
+}
+
+public enum RelaunchTarget: Sendable, Equatable {
+    case settings(tab: String)
+
+    private static let key = "relaunchOpenSettingsTab.v1"
+
+    public static func save(_ target: RelaunchTarget, in defaults: UserDefaults = .standard) {
+        switch target {
+        case .settings(let tab):
+            defaults.set(tab, forKey: key)
+        }
+    }
+
+    public static func consume(in defaults: UserDefaults = .standard) -> RelaunchTarget? {
+        guard let tab = defaults.string(forKey: key), !tab.isEmpty else { return nil }
+        defaults.removeObject(forKey: key)
+        return .settings(tab: tab)
+    }
+}
+
+public enum PausedDisplayMode: String, CaseIterable, Identifiable, Sendable {
+    case collapseToIcon = "collapse_to_icon"
+    case keepLastLyricUntilQuit = "keep_last_lyric"
+
+    public var id: Self { self }
+}
+
+@MainActor
+@Observable
+public final class UserPreferences {
+    private enum Keys {
+        static let maxBarWidth = "maxBarWidth.v1"
+        static let fontSize = "fontSize.v1"
+        static let pausedDisplayMode = "pausedDisplayMode.v1"
+        static let lyricsOffsetMs = "lyricsOffsetMs.v1"
+        static let enabledPlayerIDs = "enabledPlayerIDs.v1"
+        static let selectedSettingsTab = "selectedSettingsTab.v1"
+    }
+
+    public static let minAllowedWidth: Double = 100
+    public static let maxAllowedWidth: Double = 340
+    public static let defaultBarWidth: Double = 180
+    public static let defaultFontSize: Double = 13
+
+    private let defaults: UserDefaults
+    public var onChange: (() -> Void)?
+
+    public var maxBarWidth: Double {
+        didSet {
+            let clamped = min(Self.maxAllowedWidth, max(Self.minAllowedWidth, maxBarWidth))
+            if maxBarWidth != clamped {
+                maxBarWidth = clamped
+                return
+            }
+            defaults.set(maxBarWidth, forKey: Keys.maxBarWidth)
+            onChange?()
+        }
+    }
+
+    public var fontSize: Double {
+        didSet {
+            let clamped = min(15.0, max(11.0, fontSize))
+            if fontSize != clamped {
+                fontSize = clamped
+                return
+            }
+            defaults.set(fontSize, forKey: Keys.fontSize)
+            onChange?()
+        }
+    }
+
+    public var pausedDisplayMode: PausedDisplayMode {
+        didSet {
+            defaults.set(pausedDisplayMode.rawValue, forKey: Keys.pausedDisplayMode)
+            onChange?()
+        }
+    }
+
+    public var lyricsOffsetMs: Int {
+        didSet {
+            let clamped = min(5000, max(-5000, lyricsOffsetMs))
+            if lyricsOffsetMs != clamped {
+                lyricsOffsetMs = clamped
+                return
+            }
+            defaults.set(lyricsOffsetMs, forKey: Keys.lyricsOffsetMs)
+            onChange?()
+        }
+    }
+
+    public var enabledPlayerIDs: Set<String> {
+        didSet {
+            defaults.set(Array(enabledPlayerIDs).sorted(), forKey: Keys.enabledPlayerIDs)
+            onChange?()
+        }
+    }
+
+    public var selectedSettingsTab: String {
+        didSet {
+            defaults.set(selectedSettingsTab, forKey: Keys.selectedSettingsTab)
+        }
+    }
+
+    public init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+
+        let savedWidth = defaults.object(forKey: Keys.maxBarWidth) as? Double ?? Self.defaultBarWidth
+        self.maxBarWidth = min(Self.maxAllowedWidth, max(Self.minAllowedWidth, savedWidth))
+
+        let savedFont = defaults.object(forKey: Keys.fontSize) as? Double ?? Self.defaultFontSize
+        self.fontSize = min(15.0, max(11.0, savedFont))
+
+        if let rawMode = defaults.string(forKey: Keys.pausedDisplayMode),
+           let parsedMode = PausedDisplayMode(rawValue: rawMode) {
+            self.pausedDisplayMode = parsedMode
+        } else {
+            self.pausedDisplayMode = .collapseToIcon
+        }
+
+        let savedOffset = defaults.object(forKey: Keys.lyricsOffsetMs) as? Int ?? 0
+        self.lyricsOffsetMs = min(5000, max(-5000, savedOffset))
+
+        if let savedPlayers = defaults.stringArray(forKey: Keys.enabledPlayerIDs) {
+            self.enabledPlayerIDs = Set(savedPlayers)
+        } else {
+            self.enabledPlayerIDs = [NetEaseMusicPlugin.playerID]
+        }
+
+        self.selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsTab) ?? "general"
+    }
+
+    public func isPlayerEnabled(_ playerID: String) -> Bool {
+        enabledPlayerIDs.contains(playerID)
+    }
+
+    public func setPlayer(_ playerID: String, enabled: Bool) {
+        if enabled {
+            enabledPlayerIDs.insert(playerID)
+        } else {
+            enabledPlayerIDs.remove(playerID)
+        }
+    }
+}

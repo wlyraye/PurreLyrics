@@ -1,0 +1,69 @@
+import Foundation
+
+public struct PlayerDescriptor: Equatable, Hashable, Sendable, Identifiable {
+    public let id: String
+    public let bundleIdentifier: String
+    public let displayName: String
+
+    public init(id: String, bundleIdentifier: String, displayName: String) {
+        self.id = id
+        self.bundleIdentifier = bundleIdentifier
+        self.displayName = displayName
+    }
+}
+
+public protocol MediaTransportControlling: Sendable {
+    func togglePlayPause() async
+    func requestRefresh() async
+}
+
+/// Extensible contract for integrating music players (e.g. NetEase Cloud Music, and future Apple Music / Spotify).
+public protocol MusicSourcePlugin: Sendable {
+    var descriptor: PlayerDescriptor { get }
+
+    /// Optional player-specific state stream (e.g. `DistributedNotificationCenter` for Apple Music).
+    /// Return `nil` when system-wide `MediaRemote` observation is sufficient.
+    func customPlaybackStream() -> AsyncStream<PlaybackSnapshot>?
+
+    /// Resolves synced lyrics exclusively from this music player's own native/official source (no third-party lyric scrapers).
+    func resolveLyrics(for track: NowPlayingTrack) async throws -> LyricsDocument?
+
+    /// Toggles play/pause for this player. Defaults to system `MediaRemote` toggle command.
+    func togglePlayPause(using transport: any MediaTransportControlling) async
+}
+
+extension MusicSourcePlugin {
+    public func customPlaybackStream() -> AsyncStream<PlaybackSnapshot>? {
+        nil
+    }
+
+    public func togglePlayPause(using transport: any MediaTransportControlling) async {
+        await transport.togglePlayPause()
+    }
+}
+
+public struct PluginRegistry: Sendable {
+    public let plugins: [any MusicSourcePlugin]
+    private let byID: [String: any MusicSourcePlugin]
+    private let byBundleID: [String: any MusicSourcePlugin]
+
+    public init(plugins: [any MusicSourcePlugin] = [NetEaseMusicPlugin()]) {
+        self.plugins = plugins
+        var idMap: [String: any MusicSourcePlugin] = [:]
+        var bundleMap: [String: any MusicSourcePlugin] = [:]
+        for plugin in plugins {
+            idMap[plugin.descriptor.id] = plugin
+            bundleMap[plugin.descriptor.bundleIdentifier] = plugin
+        }
+        self.byID = idMap
+        self.byBundleID = bundleMap
+    }
+
+    public func plugin(id: String) -> (any MusicSourcePlugin)? {
+        byID[id]
+    }
+
+    public func plugin(forBundleIdentifier bundleID: String) -> (any MusicSourcePlugin)? {
+        byBundleID[bundleID]
+    }
+}

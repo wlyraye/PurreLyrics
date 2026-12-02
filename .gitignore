@@ -1,0 +1,8 @@
+.DS_Store
+build/
+PurreLyrics.xcodeproj/
+Core/.build/
+Core/.swiftpm/
+*.xcuserstate
+xcuserdata/
+25550531.jpg
