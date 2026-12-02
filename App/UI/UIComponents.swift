@@ -19,7 +19,7 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
     var title: String {
         switch self {
         case .display: String(localized: "Display", comment: "Settings tab")
-        case .sources: String(localized: "Music Sources", comment: "Settings tab")
+        case .sources: String(localized: "Sources", comment: "Settings tab")
         case .general: String(localized: "General", comment: "Settings tab")
         case .about: String(localized: "About", comment: "Settings tab")
         }
