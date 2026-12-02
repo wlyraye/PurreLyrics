@@ -13,7 +13,7 @@ public struct PlayerDescriptor: Equatable, Hashable, Sendable, Identifiable {
 }
 
 public protocol MediaTransportControlling: Sendable {
-    func togglePlayPause() async
+    func togglePlayPause(bundleIdentifier: String) async
     func requestRefresh() async
 }
 
@@ -28,7 +28,7 @@ public protocol MusicSourcePlugin: Sendable {
     /// Resolves synced lyrics exclusively from this music player's own native/official source (no third-party lyric scrapers).
     func resolveLyrics(for track: NowPlayingTrack) async throws -> LyricsDocument?
 
-    /// Toggles play/pause for this player. Defaults to system `MediaRemote` toggle command.
+    /// Toggles play/pause for this player. The default transport addresses this plugin's bundle identifier.
     func togglePlayPause(using transport: any MediaTransportControlling) async
 }
 
@@ -38,7 +38,7 @@ extension MusicSourcePlugin {
     }
 
     public func togglePlayPause(using transport: any MediaTransportControlling) async {
-        await transport.togglePlayPause()
+        await transport.togglePlayPause(bundleIdentifier: descriptor.bundleIdentifier)
     }
 }
 

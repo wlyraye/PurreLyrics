@@ -15,6 +15,7 @@ public actor MediaRemoteSession: MediaTransportControlling {
     }
 
     private let config: Configuration
+    private var enabledBundleIdentifiers: Set<String> = []
     private var isStopped = false
     private var currentProcess: Process?
     private var stdinHandle: FileHandle?
@@ -42,8 +43,23 @@ public actor MediaRemoteSession: MediaTransportControlling {
         stopInternal()
     }
 
-    public func togglePlayPause() async {
-        sendCommand("toggle\n")
+    public func togglePlayPause(bundleIdentifier: String) async {
+        guard !bundleIdentifier.isEmpty,
+              bundleIdentifier.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return }
+        sendCommand("toggle \(bundleIdentifier)\n")
+    }
+
+    public func setEnabledBundleIdentifiers(_ identifiers: Set<String>) {
+        guard identifiers != enabledBundleIdentifiers else { return }
+        enabledBundleIdentifiers = identifiers
+        sendWatchCommand()
+    }
+
+    private func sendWatchCommand() {
+        let bundles = enabledBundleIdentifiers.filter {
+            !$0.isEmpty && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
+        }
+        sendCommand("watch \(bundles.sorted().joined(separator: " "))\n")
     }
 
     public func requestRefresh() async {
@@ -156,6 +172,7 @@ public actor MediaRemoteSession: MediaTransportControlling {
                 try proc.run()
                 self.currentProcess = proc
                 self.stdinHandle = inPipe.fileHandleForWriting
+                sendWatchCommand()
             } catch {
                 Log.bridge.error("Failed to start PurreMediaBridge: \(error.localizedDescription, privacy: .public)")
                 outPipe.fileHandleForReading.readabilityHandler = nil

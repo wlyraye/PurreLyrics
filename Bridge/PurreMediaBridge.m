@@ -9,10 +9,19 @@
 #include <unistd.h>
 
 typedef void (*MRRegisterNotificationsFn)(dispatch_queue_t queue);
-typedef void (*MRGetNowPlayingInfoFn)(dispatch_queue_t queue, void (^completion)(CFDictionaryRef info));
-typedef void (*MRGetIsPlayingFn)(dispatch_queue_t queue, void (^completion)(Boolean isPlaying));
-typedef void (*MRGetPIDFn)(dispatch_queue_t queue, void (^completion)(int pid));
-typedef Boolean (*MRSendCommandFn)(int command, id userInfo);
+typedef void (^MRListCompletion)(NSArray *items, CFErrorRef error);
+typedef void (*MRGetClientsFn)(dispatch_queue_t queue, MRListCompletion completion);
+typedef void (*MRGetPlayersFn)(id client, id origin, dispatch_queue_t queue, MRListCompletion completion);
+typedef CFTypeRef (*MRCreatePathFn)(id origin, id client, id player);
+typedef id (*MRGetOriginFn)(void);
+typedef id (*MRGetClientFn)(id path);
+typedef pid_t (*MRGetClientPIDFn)(id client);
+typedef CFStringRef (*MRGetClientBundleIDFn)(id client);
+typedef Boolean (*MRIsResolvedFn)(id path);
+typedef void (*MRGetInfoFn)(id path, Boolean artwork, dispatch_queue_t queue, void (^completion)(CFDictionaryRef));
+typedef void (*MRGetStateFn)(id path, dispatch_queue_t queue, void (^completion)(uint32_t state));
+typedef Boolean (*MRSendToPlayerFn)(uint32_t command, CFDictionaryRef options, id path, uint32_t flags,
+                                    dispatch_queue_t queue, void (^completion)(uint32_t error, CFArrayRef statuses));
 
 enum {
     kPurreMRPlay = 0,
@@ -20,15 +29,35 @@ enum {
     kPurreMRTogglePlayPause = 2,
 };
 
+enum {
+    kPurrePlaybackStatePlaying = 1,
+    kPurreCommandStatusNotSupported = 404,
+};
+
 static MRRegisterNotificationsFn sRegisterNotifications = NULL;
-static MRGetNowPlayingInfoFn sGetNowPlayingInfo = NULL;
-static MRGetIsPlayingFn sGetIsPlaying = NULL;
-static MRGetPIDFn sGetPID = NULL;
-static MRSendCommandFn sSendCommand = NULL;
+static MRGetClientsFn sGetClients = NULL;
+static MRGetPlayersFn sGetPlayers = NULL;
+static MRCreatePathFn sCreatePath = NULL;
+static MRGetOriginFn sGetLocalOrigin = NULL;
+static MRGetClientFn sGetClient = NULL;
+static MRGetClientPIDFn sGetClientPID = NULL;
+static MRGetClientBundleIDFn sGetClientBundleID = NULL;
+static MRIsResolvedFn sIsResolved = NULL;
+static MRGetInfoFn sGetInfo = NULL;
+static MRGetStateFn sGetState = NULL;
+static MRSendToPlayerFn sSendToPlayer = NULL;
+
+static NSSet<NSString *> *sEnabledBundles = nil;
+static id sDisplayedPath = nil;
+static NSMutableDictionary<NSString *, id> *sCachedPathsByBundle = nil;
+static NSUInteger sFetchGeneration = 0;
 
 static NSString *sNotifInfoDidChange = nil;
 static NSString *sNotifIsPlayingDidChange = nil;
 static NSString *sNotifAppDidChange = nil;
+static NSString *sNotifPlayerInfoDidChange = nil;
+static NSString *sNotifPlayerStateDidChange = nil;
+static NSString *sNotifPlayerIsPlayingDidChange = nil;
 static NSString *sKeyAppPID = nil;
 static NSString *sKeyTitle = nil;
 static NSString *sKeyArtist = nil;
@@ -77,9 +106,39 @@ static id sanitizedDouble(id rawValue) {
     return @(val);
 }
 
-static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid) {
-    NSString *bundleID = nil;
+static NSString *bundleIDForClient(id client, pid_t *outPID) {
+    if (!client) {
+        if (outPID) *outPID = 0;
+        return nil;
+    }
+    pid_t pid = sGetClientPID(client);
+    if (outPID) *outPID = pid;
     if (pid > 0) {
+        NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
+        if (app.bundleIdentifier.length > 0) {
+            return app.bundleIdentifier;
+        }
+    }
+    if (sGetClientBundleID) {
+        CFStringRef rawBundle = sGetClientBundleID(client);
+        if (rawBundle) {
+            return (__bridge NSString *)rawBundle;
+        }
+    }
+    return nil;
+}
+
+static NSString *bundleIDForPath(id path, pid_t *outPID) {
+    if (!path || !sIsResolved(path)) {
+        if (outPID) *outPID = 0;
+        return nil;
+    }
+    id client = sGetClient(path);
+    return bundleIDForClient(client, outPID);
+}
+
+static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid, NSString *bundleID) {
+    if (bundleID.length == 0 && pid > 0) {
         NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
         bundleID = app.bundleIdentifier;
     }
@@ -129,21 +188,170 @@ static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid) {
 }
 
 static void fetchAndEmit(int hintPID) {
+    if (sEnabledBundles == nil) {
+        return;
+    }
+    NSUInteger generation = ++sFetchGeneration;
     dispatch_queue_t q = dispatch_get_main_queue();
-    sGetNowPlayingInfo(q, ^(CFDictionaryRef rawInfo) {
-        @autoreleasepool {
-            NSDictionary *copiedInfo = rawInfo ? [(__bridge NSDictionary *)rawInfo copy] : nil;
-            sGetIsPlaying(q, ^(Boolean isPlaying) {
-                if (hintPID > 0) {
-                    emitSnapshot(copiedInfo, isPlaying, hintPID);
-                } else {
-                    sGetPID(q, ^(int fetchedPID) {
-                        @autoreleasepool {
-                            emitSnapshot(copiedInfo, isPlaying, fetchedPID);
-                        }
-                    });
+    id origin = sGetLocalOrigin();
+    NSSet<NSString *> *watched = [sEnabledBundles copy];
+
+    sGetClients(q, ^(NSArray *clients, CFErrorRef error) {
+        if (error || generation != sFetchGeneration) return;
+
+        dispatch_group_t pending = dispatch_group_create();
+        NSMutableDictionary<NSString *, id> *latestPaths = [NSMutableDictionary dictionary];
+        __block id selected = nil;
+        __block int bestScore = -1;
+        __block BOOL selectedPlaying = NO;
+
+        for (id client in clients) {
+            pid_t pid = 0;
+            NSString *bundle = bundleIDForClient(client, &pid);
+            if (bundle.length == 0 || ![watched containsObject:bundle]) {
+                continue;
+            }
+
+            dispatch_group_enter(pending);
+            sGetPlayers(client, origin, q, ^(NSArray *players, CFErrorRef playerErr) {
+                if (!playerErr) {
+                    for (id player in players) {
+                        id path = CFBridgingRelease(sCreatePath(origin, client, player));
+                        if (!path || !sIsResolved(path)) continue;
+
+                        dispatch_group_enter(pending);
+                        sGetState(path, q, ^(uint32_t state) {
+                            BOOL isPlaying = (state == kPurrePlaybackStatePlaying);
+                            // Keep the best path per bundle (prefer playing player if an app has multiple players).
+                            if (!latestPaths[bundle] || isPlaying) {
+                                latestPaths[bundle] = path;
+                            }
+                            // Selection priority among enabled music apps:
+                            // 1) Playing > Paused; 2) Notifying app; 3) Currently displayed player.
+                            int score = (isPlaying ? 4 : 0)
+                                      + (pid == hintPID ? 2 : 0)
+                                      + ([path isEqual:sDisplayedPath] ? 1 : 0);
+                            if (score > bestScore) {
+                                bestScore = score;
+                                selected = path;
+                                selectedPlaying = isPlaying;
+                            }
+                            dispatch_group_leave(pending);
+                        });
+                    }
+                }
+                dispatch_group_leave(pending);
+            });
+        }
+
+        dispatch_group_notify(pending, q, ^{
+            if (generation != sFetchGeneration) return;
+            sCachedPathsByBundle = latestPaths;
+
+            if (!selected) {
+                pid_t prevPID = 0;
+                NSString *prevBundle = bundleIDForPath(sDisplayedPath, &prevPID);
+                sDisplayedPath = nil;
+                emitSnapshot(nil, NO, prevPID, prevBundle);
+                return;
+            }
+
+            sGetInfo(selected, false, q, ^(CFDictionaryRef rawInfo) {
+                if (generation != sFetchGeneration) return;
+                pid_t pid = 0;
+                NSString *bundle = bundleIDForPath(selected, &pid);
+                if (bundle.length == 0) return;
+
+                sDisplayedPath = selected;
+                emitSnapshot((__bridge NSDictionary *)rawInfo, selectedPlaying, pid, bundle);
+            });
+        });
+    });
+}
+
+static void dispatchTargetedToggleOnPath(id targetPath, pid_t targetPID) {
+    if (!targetPath || !sIsResolved(targetPath)) {
+        return;
+    }
+    dispatch_queue_t q = dispatch_get_main_queue();
+
+    void (^refreshShortly)(void) = ^{
+        dispatch_after(
+            dispatch_time(DISPATCH_TIME_NOW, (int64_t)(120 * NSEC_PER_MSEC)),
+            q,
+            ^{ fetchAndEmit(targetPID); }
+        );
+    };
+
+    // Route command exclusively to this exact resolved MRPlayerPath (never touches Chrome or other apps).
+    sSendToPlayer(kPurreMRTogglePlayPause, NULL, targetPath, 0, q, ^(uint32_t err, CFArrayRef statuses) {
+        NSArray *arr = (__bridge NSArray *)statuses;
+        BOOL unsupported = NO;
+        for (id status in arr) {
+            if ([status respondsToSelector:@selector(intValue)] && [status intValue] == kPurreCommandStatusNotSupported) {
+                unsupported = YES;
+                break;
+            }
+        }
+        if (err == 0 && !unsupported) {
+            refreshShortly();
+            return;
+        }
+        // Fallback for players that only register explicit Play/Pause rather than TogglePlayPause.
+        sGetState(targetPath, q, ^(uint32_t state) {
+            uint32_t explicitCmd = (state == kPurrePlaybackStatePlaying) ? kPurreMRPause : kPurreMRPlay;
+            sSendToPlayer(explicitCmd, NULL, targetPath, 0, q, ^(uint32_t fallbackErr, CFArrayRef fallbackStatuses) {
+                (void)fallbackErr;
+                (void)fallbackStatuses;
+                refreshShortly();
+            });
+        });
+    });
+}
+
+static void togglePlayerByBundleID(NSString *bundleID) {
+    if (bundleID.length == 0 || ![sEnabledBundles containsObject:bundleID]) {
+        return;
+    }
+
+    // First check cached resolved player path if its process is still alive and matches bundleID.
+    id cachedPath = nil;
+    pid_t cachedPID = 0;
+    if (sDisplayedPath) {
+        NSString *displayedBundle = bundleIDForPath(sDisplayedPath, &cachedPID);
+        if ([displayedBundle isEqualToString:bundleID]) {
+            cachedPath = sDisplayedPath;
+        }
+    }
+    if (!cachedPath && sCachedPathsByBundle[bundleID]) {
+        id candidate = sCachedPathsByBundle[bundleID];
+        NSString *candidateBundle = bundleIDForPath(candidate, &cachedPID);
+        if ([candidateBundle isEqualToString:bundleID]) {
+            cachedPath = candidate;
+        }
+    }
+    if (cachedPath && cachedPID > 0 && [NSRunningApplication runningApplicationWithProcessIdentifier:cachedPID] != nil) {
+        dispatchTargetedToggleOnPath(cachedPath, cachedPID);
+        return;
+    }
+
+    // Otherwise resolve a fresh player path strictly for `bundleID` without touching any other client.
+    dispatch_queue_t q = dispatch_get_main_queue();
+    id origin = sGetLocalOrigin();
+    sGetClients(q, ^(NSArray *clients, CFErrorRef error) {
+        if (error) return;
+        for (id client in clients) {
+            pid_t pid = 0;
+            NSString *b = bundleIDForClient(client, &pid);
+            if (![b isEqualToString:bundleID]) continue;
+            sGetPlayers(client, origin, q, ^(NSArray *players, CFErrorRef perr) {
+                if (perr || players.count == 0) return;
+                id path = CFBridgingRelease(sCreatePath(origin, client, players.firstObject));
+                if (path && sIsResolved(path)) {
+                    dispatchTargetedToggleOnPath(path, pid);
                 }
             });
+            return;
         }
     });
 }
@@ -153,12 +361,23 @@ static void handleCommandLine(NSString *rawLine) {
     if (cmd.length == 0) {
         return;
     }
-    if ([cmd isEqualToString:@"toggle"]) {
-        if (sSendCommand) sSendCommand(kPurreMRTogglePlayPause, nil);
-    } else if ([cmd isEqualToString:@"play"]) {
-        if (sSendCommand) sSendCommand(kPurreMRPlay, nil);
-    } else if ([cmd isEqualToString:@"pause"]) {
-        if (sSendCommand) sSendCommand(kPurreMRPause, nil);
+
+    if ([cmd isEqualToString:@"watch"] || [cmd hasPrefix:@"watch "]) {
+        NSMutableSet<NSString *> *bundles = [NSMutableSet set];
+        if (cmd.length > 6) {
+            NSArray<NSString *> *parts = [[cmd substringFromIndex:6] componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
+            for (NSString *part in parts) {
+                if (part.length > 0) {
+                    [bundles addObject:part];
+                }
+            }
+        }
+        sEnabledBundles = [bundles copy];
+        fetchAndEmit(0);
+    } else if ([cmd hasPrefix:@"toggle "]) {
+        NSString *bundleID = [[cmd substringFromIndex:@"toggle ".length]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        togglePlayerByBundleID(bundleID);
     } else if ([cmd isEqualToString:@"refresh"]) {
         fetchAndEmit(0);
     } else if ([cmd isEqualToString:@"quit"]) {
@@ -186,7 +405,6 @@ static void installStdinReader(void) {
                     continue;
                 }
                 if (n == 0) {
-                    // Parent closed pipe; terminate immediately without leaving an orphan helper.
                     _exit(0);
                 }
                 if (errno == EAGAIN || errno == EWOULDBLOCK) break;
@@ -241,12 +459,20 @@ void purre_bridge_bootstrap(void) {
     }
 
     sRegisterNotifications = (MRRegisterNotificationsFn)dlsym(handle, "MRMediaRemoteRegisterForNowPlayingNotifications");
-    sGetNowPlayingInfo = (MRGetNowPlayingInfoFn)dlsym(handle, "MRMediaRemoteGetNowPlayingInfo");
-    sGetIsPlaying = (MRGetIsPlayingFn)dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationIsPlaying");
-    sGetPID = (MRGetPIDFn)dlsym(handle, "MRMediaRemoteGetNowPlayingApplicationPID");
-    sSendCommand = (MRSendCommandFn)dlsym(handle, "MRMediaRemoteSendCommand");
+    sGetClients = (MRGetClientsFn)dlsym(handle, "MRMediaRemoteGetNowPlayingClients");
+    sGetPlayers = (MRGetPlayersFn)dlsym(handle, "MRMediaRemoteGetPlayersForClient");
+    sCreatePath = (MRCreatePathFn)dlsym(handle, "MRNowPlayingPlayerPathCreate");
+    sGetLocalOrigin = (MRGetOriginFn)dlsym(handle, "MRMediaRemoteGetLocalOrigin");
+    sGetClient = (MRGetClientFn)dlsym(handle, "MRNowPlayingPlayerPathGetClient");
+    sGetClientPID = (MRGetClientPIDFn)dlsym(handle, "MRNowPlayingClientGetProcessIdentifier");
+    sGetClientBundleID = (MRGetClientBundleIDFn)dlsym(handle, "MRNowPlayingClientGetBundleIdentifier");
+    sIsResolved = (MRIsResolvedFn)dlsym(handle, "MRNowPlayingPlayerPathGetIsResolved");
+    sGetInfo = (MRGetInfoFn)dlsym(handle, "MRMediaRemoteGetNowPlayingInfoForPlayer");
+    sGetState = (MRGetStateFn)dlsym(handle, "MRMediaRemoteGetPlaybackStateForPlayer");
+    sSendToPlayer = (MRSendToPlayerFn)dlsym(handle, "MRMediaRemoteSendCommandToPlayer");
 
-    if (!sRegisterNotifications || !sGetNowPlayingInfo || !sGetIsPlaying || !sGetPID) {
+    if (!sRegisterNotifications || !sGetClients || !sGetPlayers || !sCreatePath || !sGetLocalOrigin ||
+        !sGetClient || !sGetClientPID || !sIsResolved || !sGetInfo || !sGetState || !sSendToPlayer) {
         fprintf(stderr, "PurreMediaBridge: missing required MediaRemote symbols\n");
         fflush(stderr);
         _exit(3);
@@ -255,6 +481,10 @@ void purre_bridge_bootstrap(void) {
     sNotifInfoDidChange = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoDidChangeNotification");
     sNotifIsPlayingDidChange = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingApplicationIsPlayingDidChangeNotification");
     sNotifAppDidChange = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingApplicationDidChangeNotification");
+    sNotifPlayerInfoDidChange = loadCFStringSymbol(handle, "kMRMediaRemotePlayerNowPlayingInfoDidChangeNotification");
+    sNotifPlayerStateDidChange = loadCFStringSymbol(handle, "kMRMediaRemotePlayerPlaybackStateDidChangeNotification");
+    sNotifPlayerIsPlayingDidChange = loadCFStringSymbol(handle, "kMRMediaRemotePlayerIsPlayingDidChangeNotification");
+
     sKeyAppPID = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingApplicationPIDUserInfoKey");
     sKeyTitle = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoTitle");
     sKeyArtist = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoArtist");
@@ -263,6 +493,8 @@ void purre_bridge_bootstrap(void) {
     sKeyElapsedTime = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoElapsedTime");
     sKeyTimestamp = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoTimestamp");
     sKeyPlaybackRate = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoPlaybackRate");
+
+    sCachedPathsByBundle = [NSMutableDictionary dictionary];
 }
 
 __attribute__((visibility("default")))
@@ -292,19 +524,19 @@ void purre_bridge_run(void) {
         };
 
         NSNotificationCenter *nc = [NSNotificationCenter defaultCenter];
-        if (sNotifInfoDidChange) {
-            [nc addObserverForName:sNotifInfoDidChange object:nil queue:[NSOperationQueue mainQueue] usingBlock:scheduleFetch];
+        NSArray<NSString *> *notifications = @[
+            sNotifInfoDidChange ?: @"",
+            sNotifIsPlayingDidChange ?: @"",
+            sNotifAppDidChange ?: @"",
+            sNotifPlayerInfoDidChange ?: @"",
+            sNotifPlayerStateDidChange ?: @"",
+            sNotifPlayerIsPlayingDidChange ?: @"",
+        ];
+        for (NSString *name in notifications) {
+            if (name.length > 0) {
+                [nc addObserverForName:name object:nil queue:[NSOperationQueue mainQueue] usingBlock:scheduleFetch];
+            }
         }
-        if (sNotifIsPlayingDidChange) {
-            [nc addObserverForName:sNotifIsPlayingDidChange object:nil queue:[NSOperationQueue mainQueue] usingBlock:scheduleFetch];
-        }
-        if (sNotifAppDidChange) {
-            [nc addObserverForName:sNotifAppDidChange object:nil queue:[NSOperationQueue mainQueue] usingBlock:scheduleFetch];
-        }
-
-        dispatch_async(dispatch_get_main_queue(), ^{
-            fetchAndEmit(0);
-        });
 
         CFRunLoopRun();
     }

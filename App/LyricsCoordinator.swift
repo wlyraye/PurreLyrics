@@ -28,12 +28,16 @@ final class LyricsCoordinator {
 
         preferences.onChange = { [weak self] in
             guard let self else { return }
+            if let session = self.session {
+                let bundles = self.enabledPlayerBundleIDs
+                Task { await session.setEnabledBundleIdentifiers(bundles) }
+            }
             self.engine.preferencesDidChange()
             self.syncStatusBar()
         }
 
         statusBar.onTogglePlayPause = { [weak self] in
-            self?.togglePlayPause()
+            self?.togglePlayPause() ?? false
         }
         statusBar.onOpenSettings = { [weak self] in
             self?.onOpenSettings?(nil)
@@ -55,11 +59,13 @@ final class LyricsCoordinator {
         syncStatusBar()
     }
 
-    func togglePlayPause() {
-        guard let session else { return }
+    @discardableResult
+    func togglePlayPause() -> Bool {
+        guard let session, let plugin = engine.playbackControlPlugin else { return false }
         Task { @MainActor in
-            await engine.togglePlayPause(using: session)
+            await plugin.togglePlayPause(using: session)
         }
+        return true
     }
 
     func shutdown() async {
@@ -120,6 +126,10 @@ final class LyricsCoordinator {
         workspaceObservers = [launchToken, termToken]
     }
 
+    private var enabledPlayerBundleIDs: Set<String> {
+        Set(registry.plugins.map(\.descriptor).filter { preferences.isPlayerEnabled($0.id) }.map(\.bundleIdentifier))
+    }
+
     private func startPlaybackStreams() {
         guard let resourceURL = Bundle.main.resourceURL else {
             Log.app.error("Missing Bundle.main.resourceURL")
@@ -135,6 +145,8 @@ final class LyricsCoordinator {
         self.session = mediaSession
 
         let mainStreamTask = Task { @MainActor [weak self] in
+            guard let bundles = self?.enabledPlayerBundleIDs else { return }
+            await mediaSession.setEnabledBundleIdentifiers(bundles)
             let stream = await mediaSession.start()
             for await snapshot in stream {
                 guard !Task.isCancelled, let self else { break }

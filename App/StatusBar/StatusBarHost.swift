@@ -9,7 +9,7 @@ final class StatusBarHost: NSObject {
     static let autosaveName = "PurreLyricsItem"
     static let accessibilityIdentifier = "PurreLyricsBarItem"
 
-    var onTogglePlayPause: (() -> Void)?
+    var onTogglePlayPause: (() -> Bool)?
     var onOpenSettings: (() -> Void)?
     var currentTrackSummaryProvider: () -> String? = { nil }
 
@@ -114,8 +114,9 @@ final class StatusBarHost: NSObject {
         }
 
         if event.type == .leftMouseUp, event.clickCount == 2 {
-            pulseDoubleClickFeedback()
-            onTogglePlayPause?()
+            if onTogglePlayPause?() == true {
+                pulseDoubleClickFeedback()
+            }
         }
     }
 

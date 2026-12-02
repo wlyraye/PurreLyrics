@@ -93,7 +93,7 @@ public final class LyricsSyncEngine {
             return
         }
 
-        let isNewTrack = activeTrack.map { !track.isSameTrack(as: $0) } ?? true
+        let isNewTrack = activePluginID != plugin.descriptor.id || activeTrack?.isSameTrack(as: track) != true
         activePluginID = plugin.descriptor.id
         activeSnapshot = snapshot
 
@@ -107,12 +107,11 @@ public final class LyricsSyncEngine {
         refreshDisplayAndSchedule(now: now)
     }
 
-    public func togglePlayPause(using transport: any MediaTransportControlling) async {
-        if let activeID = activePluginID, let plugin = registry.plugin(id: activeID) {
-            await plugin.togglePlayPause(using: transport)
-        } else {
-            await transport.togglePlayPause()
-        }
+    public var playbackControlPlugin: (any MusicSourcePlugin)? {
+        guard let activePluginID, preferences.isPlayerEnabled(activePluginID),
+              let plugin = registry.plugin(id: activePluginID),
+              runningPlayerBundleIDs.contains(plugin.descriptor.bundleIdentifier) else { return nil }
+        return plugin
     }
 
     public func shutdown() {

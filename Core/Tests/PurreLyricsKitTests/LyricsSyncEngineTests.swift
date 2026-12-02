@@ -82,10 +82,15 @@ struct LyricsSyncEngineTests {
         )
         #expect(engine.displayState == .lyric(text: "Second lyric line", lineDuration: 115.0, isPaused: true))
 
+        let transport = SpyTransport()
+        await engine.playbackControlPlugin?.togglePlayPause(using: transport)
+        #expect(await transport.targets == ["com.netease.163music"])
+
         // 4. Quitting NetEase Music collapses back to the normal menu bar icon
         engine.playerDidTerminate("com.netease.163music", now: baseDate)
         #expect(engine.displayState == .icon)
         #expect(engine.currentTrackSummary == nil)
+        #expect(engine.playbackControlPlugin == nil)
 
         engine.shutdown()
     }
@@ -107,7 +112,8 @@ struct LyricsSyncEngineTests {
         let engine = LyricsSyncEngine(registry: registry, preferences: prefs)
         let now = Date(timeIntervalSince1970: 1_700_000_500)
 
-        engine.setRunningPlayerBundleIDs(["com.apple.Music"], now: now)
+        engine.setRunningPlayerBundleIDs(["com.netease.163music", "com.apple.Music"], now: now)
+        #expect(engine.playbackControlPlugin == nil)
         engine.handleSnapshot(
             PlaybackSnapshot(
                 bundleIdentifier: "com.apple.Music",
@@ -125,8 +131,12 @@ struct LyricsSyncEngineTests {
         #expect(engine.displayState == .lyric(text: "Apple Music Native Lyric", lineDuration: 199.0, isPaused: false))
 
         let transport = SpyTransport()
-        await engine.togglePlayPause(using: transport)
-        #expect(await transport.toggleCount == 1)
+        await engine.playbackControlPlugin?.togglePlayPause(using: transport)
+        #expect(await transport.targets == ["com.apple.Music"])
+
+        prefs.enabledPlayerIDs = ["netease"]
+        engine.preferencesDidChange(now: now)
+        #expect(engine.playbackControlPlugin == nil)
 
         engine.shutdown()
     }
@@ -179,9 +189,9 @@ private struct StubMusicPlugin: MusicSourcePlugin {
 }
 
 private actor SpyTransport: MediaTransportControlling {
-    private(set) var toggleCount = 0
+    private(set) var targets: [String] = []
     private(set) var refreshCount = 0
 
-    func togglePlayPause() async { toggleCount += 1 }
+    func togglePlayPause(bundleIdentifier: String) async { targets.append(bundleIdentifier) }
     func requestRefresh() async { refreshCount += 1 }
 }
