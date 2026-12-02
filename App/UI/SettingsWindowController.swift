@@ -97,6 +97,10 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         let reporter = SettingsHeightReporter()
         let rootView: AnyView
         switch tab {
+        case .display:
+            rootView = AnyView(SettingsPane(reporter: reporter) { DisplaySettingsView(coordinator: coordinator) })
+        case .sources:
+            rootView = AnyView(SettingsPane(reporter: reporter) { MusicSourcesSettingsView(coordinator: coordinator) })
         case .general:
             rootView = AnyView(SettingsPane(reporter: reporter) { GeneralSettingsView(coordinator: coordinator) })
         case .about:

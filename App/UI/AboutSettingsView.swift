@@ -1,48 +1,9 @@
 import AppKit
-import PurreLyricsKit
 import SwiftUI
 
 struct AboutSettingsView: View {
     var body: some View {
-        VStack(spacing: 20) {
-            header
-                .padding(.top, 10)
-
-            SettingsCard(
-                title: "Lightweight & Private",
-                symbol: "leaf.fill",
-                symbolTint: .green
-            ) {
-                AboutFeatureRow(
-                    symbol: "internaldrive",
-                    tint: .blue,
-                    title: "Zero Disk Footprint",
-                    subtitle: "Lyrics are cached exclusively in memory (LRU) and never written to your Music folder."
-                )
-                Divider()
-                    .opacity(0.45)
-                AboutFeatureRow(
-                    symbol: "checkmark.shield",
-                    tint: .green,
-                    title: "No System Permissions Needed",
-                    subtitle: "Works natively without Accessibility, Screen Recording, or cross-app data prompts."
-                )
-                Divider()
-                    .opacity(0.45)
-                AboutFeatureRow(
-                    symbol: "puzzlepiece.extension",
-                    tint: .indigo,
-                    title: "Extensible Player Architecture",
-                    subtitle: "Built on MusicSourcePlugin with zero third-party lyric scrapers."
-                )
-            }
-        }
-        .padding(.horizontal, 20)
-        .padding(.bottom, 20)
-    }
-
-    private var header: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage)
                 .resizable()
                 .interpolation(.high)
@@ -69,6 +30,10 @@ struct AboutSettingsView: View {
                     .tint(.accentColor)
             }
         }
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, 20)
+        .padding(.top, 24)
+        .padding(.bottom, 28)
     }
 
     private static let creditText: AttributedString = (try? AttributedString(
@@ -79,18 +44,5 @@ struct AboutSettingsView: View {
         let info = Bundle.main.infoDictionary
         let version = info?["CFBundleShortVersionString"] as? String ?? "0.1.0"
         return String(localized: "Version \(version)", comment: "About tab: version")
-    }
-}
-
-private struct AboutFeatureRow: View {
-    let symbol: String
-    let tint: Color
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-
-    var body: some View {
-        SettingRow(symbol: symbol, tint: tint, title: title, subtitle: subtitle) {
-            EmptyView()
-        }
     }
 }

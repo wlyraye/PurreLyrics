@@ -62,52 +62,12 @@
         }
       }
     },
-    "Adjust menu bar lyric text size." : {
+    "Allow PurreLyrics in Login Items Settings." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "调整菜单栏歌词文字字号。"
-          }
-        }
-      }
-    },
-    "Allow PurreLyrics to launch at login in System Settings." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "请在系统设置中允许 PurreLyrics 登录时打开。"
-          }
-        }
-      }
-    },
-    "Automatically start PurreLyrics when you sign in." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "登录 macOS 时自动在后台启动 PurreLyrics。"
-          }
-        }
-      }
-    },
-    "Built on MusicSourcePlugin with zero third-party lyric scrapers." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "基于 MusicSourcePlugin 插件协议构建，不接入任何第三方外部歌词源。"
-          }
-        }
-      }
-    },
-    "Changing the language automatically relaunches PurreLyrics." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "切换语言后将自动重启 PurreLyrics 生效。"
+            "value" : "请在登录项设置中允许 PurreLyrics。"
           }
         }
       }
@@ -162,12 +122,23 @@
         }
       }
     },
-    "Double-click the menu bar lyric to pause or resume playback." : {
+    "Display" : {
+      "comment" : "Settings tab",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "左键双击菜单栏歌词即可切换暂停或继续播放。"
+            "value" : "显示"
+          }
+        }
+      }
+    },
+    "Double-click the menu bar lyric to pause or resume." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "左键双击菜单栏歌词切换暂停或播放。"
           }
         }
       }
@@ -182,32 +153,22 @@
         }
       }
     },
-    "Exiting all music apps always collapses back to the Purrely icon." : {
+    "Extensible Players" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "退出所有已启用的音乐软件后，将始终塌缩回菜单栏图标。"
+            "value" : "可扩展架构"
           }
         }
       }
     },
-    "Extensible Player Architecture" : {
+    "Features" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "可扩展多播放器架构"
-          }
-        }
-      }
-    },
-    "Fine-tune lyric synchronization in milliseconds." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "按毫秒微调歌词时间轴同步偏移。"
+            "value" : "特性"
           }
         }
       }
@@ -313,32 +274,22 @@
         }
       }
     },
-    "Lightweight & Private" : {
+    "Long lines scroll inside this width." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "轻量与隐私"
+            "value" : "超长歌词在此宽度内横向滚动。"
           }
         }
       }
     },
-    "Long lyric lines scroll smoothly inside this width." : {
+    "Lyrics stay in memory only, never saved to disk." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "单行超长歌词将在该最大宽度内平滑横向滚动。"
-          }
-        }
-      }
-    },
-    "Lyrics are cached exclusively in memory (LRU) and never written to your Music folder." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "歌词仅在内存中做轻量 LRU 缓存，绝不向磁盘或音乐目录写入文件。"
+            "value" : "歌词仅存于内存缓存，绝不写入磁盘。"
           }
         }
       }
@@ -363,7 +314,18 @@
         }
       }
     },
+    "Menu bar lyric text size." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "调整菜单栏歌词文字大小。"
+          }
+        }
+      }
+    },
     "Music Sources" : {
+      "comment" : "Settings tab",
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
@@ -373,12 +335,22 @@
         }
       }
     },
-    "No System Permissions Needed" : {
+    "No Accessibility, Screen Recording, or data prompts." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无需系统敏感权限"
+            "value" : "无需辅助功能、录屏或跨应用数据权限。"
+          }
+        }
+      }
+    },
+    "No Permissions Needed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无需系统权限"
           }
         }
       }
@@ -393,12 +365,12 @@
         }
       }
     },
-    "Only enabled music players trigger menu bar lyrics; browsers and video apps are ignored." : {
+    "Only enabled players show lyrics; browsers are ignored." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅已勾选的音乐软件会触发菜单栏歌词，浏览器与视频软件将被自动忽略。"
+            "value" : "仅已启用的音乐软件触发歌词，自动忽略浏览器与视频。"
           }
         }
       }
@@ -423,12 +395,42 @@
         }
       }
     },
+    "Plugin-based player support with no external scrapers." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "插件化播放器支持，不接入第三方外部歌词源。"
+          }
+        }
+      }
+    },
     "Quit PurreLyrics" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "退出 PurreLyrics"
+          }
+        }
+      }
+    },
+    "Quitting players restores the icon." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出所有音乐软件后恢复为图标。"
+          }
+        }
+      }
+    },
+    "Relaunches PurreLyrics to apply." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "切换后自动重启生效。"
           }
         }
       }
@@ -443,12 +445,12 @@
         }
       }
     },
-    "Right-click the lyric or Purrely icon to open Settings or quit." : {
+    "Right-click the lyric or icon for Settings and Quit." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "右键单击菜单栏歌词或小图标即可打开设置或退出。"
+            "value" : "右键单击歌词或图标打开设置或退出。"
           }
         }
       }
@@ -473,12 +475,32 @@
         }
       }
     },
+    "Shift lyric sync in milliseconds." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按毫秒微调歌词同步时间。"
+          }
+        }
+      }
+    },
     "Show All" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "全部显示"
+          }
+        }
+      }
+    },
+    "Start automatically when you sign in." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录 macOS 时自动启动。"
           }
         }
       }
@@ -493,12 +515,12 @@
         }
       }
     },
-    "Turn off built-in menu bar lyrics inside NetEase Music so only pure lyrics stay." : {
+    "Turn off built-in menu bar lyrics in NetEase Music." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先关闭网易云音乐自带的「菜单栏歌词」，让顶栏只保留纯净歌词。"
+            "value" : "请先关闭网易云音乐自带的菜单栏歌词。"
           }
         }
       }
@@ -530,16 +552,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "窗口"
-          }
-        }
-      }
-    },
-    "Works natively without Accessibility, Screen Recording, or cross-app data prompts." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "原生运行，无需辅助功能、录屏或访问其他应用数据权限。"
           }
         }
       }

@@ -5,17 +5,21 @@ import SwiftUI
 // MARK: - Settings Tabs & Pane Sizing
 
 enum SettingsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
+    case display
+    case sources
     case general
     case about
 
     var id: Self { self }
 
     static func from(_ rawValue: String) -> SettingsTab {
-        SettingsTab(rawValue: rawValue) ?? .general
+        SettingsTab(rawValue: rawValue) ?? .display
     }
 
     var title: String {
         switch self {
+        case .display: String(localized: "Display", comment: "Settings tab")
+        case .sources: String(localized: "Music Sources", comment: "Settings tab")
         case .general: String(localized: "General", comment: "Settings tab")
         case .about: String(localized: "About", comment: "Settings tab")
         }
@@ -23,7 +27,9 @@ enum SettingsTab: String, CaseIterable, Identifiable, Hashable, Sendable {
 
     var symbol: String {
         switch self {
-        case .general: "slider.horizontal.3"
+        case .display: "menubar.rectangle"
+        case .sources: "music.quarternote.3"
+        case .general: "gearshape"
         case .about: "info.circle"
         }
     }
@@ -96,7 +102,7 @@ struct SettingRow<Accessory: View>: View {
                     Text(subtitle)
                         .font(.callout)
                         .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .lineLimit(1)
                 }
             }
             Spacer(minLength: 12)

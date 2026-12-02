@@ -170,7 +170,7 @@ public final class UserPreferences {
             self.enabledPlayerIDs = [NetEaseMusicPlugin.playerID]
         }
 
-        self.selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsTab) ?? "general"
+        self.selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsTab) ?? "display"
     }
 
     public func isPlayerEnabled(_ playerID: String) -> Bool {
