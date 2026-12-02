@@ -83,19 +83,19 @@ final class StatusBarHost: NSObject {
             guard let lyricView else { return }
             lyricView.isHidden = false
 
-            let desiredLength = lyricView.configure(
+            let fixedWidth = CGFloat(maxBarWidth)
+            if abs(statusItem.length - fixedWidth) > 0.5 {
+                statusItem.length = fixedWidth
+                lyricView.frame = button.bounds
+            }
+
+            lyricView.configure(
                 text: text,
                 fontSize: CGFloat(fontSize),
-                maxBarWidth: CGFloat(maxBarWidth),
+                fixedWidth: fixedWidth,
                 lineDuration: lineDuration,
                 isPaused: isPaused
             )
-            if abs(statusItem.length - desiredLength) > 0.5 {
-                statusItem.length = desiredLength
-                lyricView.frame = button.bounds
-                lyricView.needsLayout = true
-                lyricView.layoutSubtreeIfNeeded()
-            }
             button.toolTip = text
         }
     }

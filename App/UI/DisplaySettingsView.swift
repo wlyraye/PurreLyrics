@@ -12,8 +12,8 @@ struct DisplaySettingsView: View {
                 SettingRow(
                     symbol: "arrow.left.and.right.square",
                     tint: .blue,
-                    title: "Maximum width",
-                    subtitle: "Long lines scroll inside this width."
+                    title: "Fixed width",
+                    subtitle: "Menu bar width; long lines scroll."
                 ) {
                     HStack(spacing: 10) {
                         Slider(

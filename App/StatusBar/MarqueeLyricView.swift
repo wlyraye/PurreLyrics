@@ -18,6 +18,7 @@ final class MarqueeLyricView: NSView {
     private var currentLineDuration: TimeInterval = 4.0
     private var currentIsPaused: Bool = false
     private var measuredTextWidth: CGFloat = 0
+    private var lastLaidOutWidth: CGFloat = 0
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -51,34 +52,34 @@ final class MarqueeLyricView: NSView {
 
     override func layout() {
         super.layout()
-        layoutLayersAndAnimation(restartAnimation: false)
+        let widthChanged = abs(bounds.width - lastLaidOutWidth) > 0.5
+        lastLaidOutWidth = bounds.width
+        layoutLayersAndAnimation(restartAnimation: widthChanged)
     }
 
-    /// Configures the lyric text and returns the exact `NSStatusItem.length` needed (`<= maxBarWidth`).
+    /// Configures the lyric text and returns the fixed `NSStatusItem.length` configured by the user.
     @discardableResult
     func configure(
         text: String,
         fontSize: CGFloat,
-        maxBarWidth: CGFloat,
+        fixedWidth: CGFloat,
         lineDuration: TimeInterval,
         isPaused: Bool
     ) -> CGFloat {
         let stateChanged = text != currentText
             || abs(fontSize - currentFontSize) > 0.05
-            || abs(maxBarWidth - currentMaxWidth) > 0.5
+            || abs(fixedWidth - currentMaxWidth) > 0.5
             || currentIsPaused != isPaused
 
         currentText = text
         currentFontSize = fontSize
-        currentMaxWidth = maxBarWidth
+        currentMaxWidth = fixedWidth
         currentLineDuration = max(0.5, lineDuration)
         currentIsPaused = isPaused
 
         let font = Self.lyricFont(size: fontSize)
         let attr = NSAttributedString(string: text, attributes: [.font: font])
         measuredTextWidth = ceil(attr.size().width)
-
-        let desiredItemWidth = min(maxBarWidth, max(28, measuredTextWidth + Self.horizontalPadding * 2))
 
         if stateChanged {
             CATransaction.begin()
@@ -91,7 +92,7 @@ final class MarqueeLyricView: NSView {
             layoutLayersAndAnimation(restartAnimation: true)
         }
 
-        return desiredItemWidth
+        return fixedWidth
     }
 
     func reset() {

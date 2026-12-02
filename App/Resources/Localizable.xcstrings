@@ -173,6 +173,16 @@
         }
       }
     },
+    "Fixed width" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "固定宽度"
+          }
+        }
+      }
+    },
     "Follow System" : {
       "localizations" : {
         "zh-Hans" : {
@@ -274,32 +284,12 @@
         }
       }
     },
-    "Long lines scroll inside this width." : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "超长歌词在此宽度内横向滚动。"
-          }
-        }
-      }
-    },
     "Lyrics stay in memory only, never saved to disk." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "歌词仅存于内存缓存，绝不写入磁盘。"
-          }
-        }
-      }
-    },
-    "Maximum width" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最大显示宽度"
           }
         }
       }
@@ -320,6 +310,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "调整菜单栏歌词文字大小。"
+          }
+        }
+      }
+    },
+    "Menu bar width; long lines scroll." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "菜单栏固定宽度，超长歌词横向滚动。"
           }
         }
       }
