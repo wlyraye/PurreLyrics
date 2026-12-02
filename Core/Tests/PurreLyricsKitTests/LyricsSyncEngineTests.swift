@@ -84,7 +84,7 @@ struct LyricsSyncEngineTests {
 
         let transport = SpyTransport()
         await engine.playbackControlPlugin?.togglePlayPause(using: transport)
-        #expect(await transport.targets == ["com.netease.163music"])
+        #expect(await transport.events == ["toggle:com.netease.163music"])
 
         // 4. Quitting NetEase Music collapses back to the normal menu bar icon
         engine.playerDidTerminate("com.netease.163music", now: baseDate)
@@ -132,11 +132,19 @@ struct LyricsSyncEngineTests {
 
         let transport = SpyTransport()
         await engine.playbackControlPlugin?.togglePlayPause(using: transport)
-        #expect(await transport.targets == ["com.apple.Music"])
+        await engine.playbackControlPlugin?.previousTrack(using: transport)
+        await engine.playbackControlPlugin?.nextTrack(using: transport)
+        #expect(await transport.events == [
+            "toggle:com.apple.Music",
+            "previous:com.apple.Music",
+            "next:com.apple.Music",
+        ])
+        #expect(engine.isPlaying == true)
 
         prefs.enabledPlayerIDs = ["netease"]
         engine.preferencesDidChange(now: now)
         #expect(engine.playbackControlPlugin == nil)
+        #expect(engine.isPlaying == false)
 
         engine.shutdown()
     }
@@ -189,9 +197,11 @@ private struct StubMusicPlugin: MusicSourcePlugin {
 }
 
 private actor SpyTransport: MediaTransportControlling {
-    private(set) var targets: [String] = []
+    private(set) var events: [String] = []
     private(set) var refreshCount = 0
 
-    func togglePlayPause(bundleIdentifier: String) async { targets.append(bundleIdentifier) }
+    func togglePlayPause(bundleIdentifier: String) async { events.append("toggle:\(bundleIdentifier)") }
+    func previousTrack(bundleIdentifier: String) async { events.append("previous:\(bundleIdentifier)") }
+    func nextTrack(bundleIdentifier: String) async { events.append("next:\(bundleIdentifier)") }
     func requestRefresh() async { refreshCount += 1 }
 }

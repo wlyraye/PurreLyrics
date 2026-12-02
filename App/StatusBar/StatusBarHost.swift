@@ -3,19 +3,25 @@ import PurreLyricsKit
 import QuartzCore
 
 /// Manages PurreLyrics's single `NSStatusItem` (`PurreLyricsBarItem`), switching cleanly between
-/// the monochrome Purrely template icon and pure adaptive-width scrolling lyrics.
+/// the monochrome Purrely template icon and pure fixed-width scrolling lyrics.
 @MainActor
 final class StatusBarHost: NSObject {
     static let autosaveName = "PurreLyricsItem"
     static let accessibilityIdentifier = "PurreLyricsBarItem"
 
     var onTogglePlayPause: (() -> Bool)?
+    var onPreviousTrack: (() -> Bool)?
+    var onNextTrack: (() -> Bool)?
     var onOpenSettings: (() -> Void)?
     var currentTrackSummaryProvider: () -> String? = { nil }
+    var isPlayingProvider: () -> Bool = { false }
 
     private var statusItem: NSStatusItem?
     private var iconImageView: NSImageView?
     private var lyricView: MarqueeLyricView?
+
+    private weak var openTrackTitleView: MenuTrackTitleView?
+    private weak var openTransportView: MenuTransportControlsView?
 
     func install() {
         guard statusItem == nil else { return }
@@ -98,6 +104,15 @@ final class StatusBarHost: NSObject {
             )
             button.toolTip = text
         }
+
+        refreshOpenDropdownMenu()
+    }
+
+    func refreshOpenDropdownMenu() {
+        if let summary = currentTrackSummaryProvider(), !summary.isEmpty {
+            openTrackTitleView?.update(title: summary)
+        }
+        openTransportView?.update(isPlaying: isPlayingProvider())
     }
 
     // MARK: - Mouse Gesture Dispatch
@@ -114,41 +129,47 @@ final class StatusBarHost: NSObject {
         }
 
         if event.type == .leftMouseUp, event.clickCount == 2 {
-            if onTogglePlayPause?() == true {
-                pulseDoubleClickFeedback()
-            }
-        }
-    }
-
-    private func pulseDoubleClickFeedback() {
-        guard let button = statusItem?.button else { return }
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = 0.08
-            button.animator().alphaValue = 0.45
-        } completionHandler: {
-            Task { @MainActor in
-                NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 0.12
-                    button.animator().alphaValue = 1.0
-                }
-            }
+            _ = onTogglePlayPause?()
         }
     }
 
     private func showContextMenu() {
         guard let statusItem, let button = statusItem.button else { return }
         let menu = NSMenu()
+        menu.minimumWidth = MenuTrackTitleView.menuWidth
 
         if let summary = currentTrackSummaryProvider(), !summary.isEmpty {
-            let trackItem = NSMenuItem(title: summary, action: nil, keyEquivalent: "")
-            trackItem.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: nil)
-            trackItem.isEnabled = false
-            menu.addItem(trackItem)
+            let titleView = MenuTrackTitleView(title: summary)
+            let titleItem = NSMenuItem()
+            titleItem.view = titleView
+            menu.addItem(titleItem)
+            openTrackTitleView = titleView
+
+            let transportView = MenuTransportControlsView(
+                isPlaying: isPlayingProvider(),
+                onPrevious: { [weak self] in
+                    _ = self?.onPreviousTrack?()
+                },
+                onTogglePlayPause: { [weak self] in
+                    _ = self?.onTogglePlayPause?()
+                },
+                onNext: { [weak self] in
+                    _ = self?.onNextTrack?()
+                }
+            )
+            let transportItem = NSMenuItem()
+            transportItem.view = transportView
+            menu.addItem(transportItem)
+            openTransportView = transportView
+
             menu.addItem(.separator())
+        } else {
+            openTrackTitleView = nil
+            openTransportView = nil
         }
 
         let settingsItem = NSMenuItem(
-            title: String(localized: "Settings…"),
+            title: String(localized: "Settings"),
             action: #selector(handleOpenSettings),
             keyEquivalent: ""
         )
@@ -156,10 +177,8 @@ final class StatusBarHost: NSObject {
         settingsItem.image = NSImage(systemSymbolName: "gearshape", accessibilityDescription: nil)
         menu.addItem(settingsItem)
 
-        menu.addItem(.separator())
-
         let quitItem = NSMenuItem(
-            title: String(localized: "Quit PurreLyrics"),
+            title: String(localized: "Quit"),
             action: #selector(handleQuit),
             keyEquivalent: ""
         )
@@ -170,6 +189,8 @@ final class StatusBarHost: NSObject {
         statusItem.menu = menu
         button.performClick(nil)
         statusItem.menu = nil
+        openTrackTitleView = nil
+        openTransportView = nil
     }
 
     @objc private func handleOpenSettings() {

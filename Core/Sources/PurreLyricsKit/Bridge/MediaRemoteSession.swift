@@ -44,9 +44,21 @@ public actor MediaRemoteSession: MediaTransportControlling {
     }
 
     public func togglePlayPause(bundleIdentifier: String) async {
+        sendTargetedCommand("toggle", bundleIdentifier: bundleIdentifier)
+    }
+
+    public func previousTrack(bundleIdentifier: String) async {
+        sendTargetedCommand("previous", bundleIdentifier: bundleIdentifier)
+    }
+
+    public func nextTrack(bundleIdentifier: String) async {
+        sendTargetedCommand("next", bundleIdentifier: bundleIdentifier)
+    }
+
+    private func sendTargetedCommand(_ verb: String, bundleIdentifier: String) {
         guard !bundleIdentifier.isEmpty,
               bundleIdentifier.rangeOfCharacter(from: .whitespacesAndNewlines) == nil else { return }
-        sendCommand("toggle \(bundleIdentifier)\n")
+        sendCommand("\(verb) \(bundleIdentifier)\n")
     }
 
     public func setEnabledBundleIdentifiers(_ identifiers: Set<String>) {

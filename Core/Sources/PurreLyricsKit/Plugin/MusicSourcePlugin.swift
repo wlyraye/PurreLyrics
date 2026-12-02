@@ -14,6 +14,8 @@ public struct PlayerDescriptor: Equatable, Hashable, Sendable, Identifiable {
 
 public protocol MediaTransportControlling: Sendable {
     func togglePlayPause(bundleIdentifier: String) async
+    func previousTrack(bundleIdentifier: String) async
+    func nextTrack(bundleIdentifier: String) async
     func requestRefresh() async
 }
 
@@ -30,6 +32,12 @@ public protocol MusicSourcePlugin: Sendable {
 
     /// Toggles play/pause for this player. The default transport addresses this plugin's bundle identifier.
     func togglePlayPause(using transport: any MediaTransportControlling) async
+
+    /// Skips to the previous track on this player.
+    func previousTrack(using transport: any MediaTransportControlling) async
+
+    /// Skips to the next track on this player.
+    func nextTrack(using transport: any MediaTransportControlling) async
 }
 
 extension MusicSourcePlugin {
@@ -39,6 +47,14 @@ extension MusicSourcePlugin {
 
     public func togglePlayPause(using transport: any MediaTransportControlling) async {
         await transport.togglePlayPause(bundleIdentifier: descriptor.bundleIdentifier)
+    }
+
+    public func previousTrack(using transport: any MediaTransportControlling) async {
+        await transport.previousTrack(bundleIdentifier: descriptor.bundleIdentifier)
+    }
+
+    public func nextTrack(using transport: any MediaTransportControlling) async {
+        await transport.nextTrack(bundleIdentifier: descriptor.bundleIdentifier)
     }
 }
 

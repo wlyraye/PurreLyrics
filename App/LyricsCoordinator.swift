@@ -39,11 +39,20 @@ final class LyricsCoordinator {
         statusBar.onTogglePlayPause = { [weak self] in
             self?.togglePlayPause() ?? false
         }
+        statusBar.onPreviousTrack = { [weak self] in
+            self?.previousTrack() ?? false
+        }
+        statusBar.onNextTrack = { [weak self] in
+            self?.nextTrack() ?? false
+        }
         statusBar.onOpenSettings = { [weak self] in
             self?.onOpenSettings?(nil)
         }
         statusBar.currentTrackSummaryProvider = { [weak self] in
             self?.engine.currentTrackSummary
+        }
+        statusBar.isPlayingProvider = { [weak self] in
+            self?.engine.isPlaying ?? false
         }
     }
 
@@ -64,6 +73,24 @@ final class LyricsCoordinator {
         guard let session, let plugin = engine.playbackControlPlugin else { return false }
         Task { @MainActor in
             await plugin.togglePlayPause(using: session)
+        }
+        return true
+    }
+
+    @discardableResult
+    func previousTrack() -> Bool {
+        guard let session, let plugin = engine.playbackControlPlugin else { return false }
+        Task { @MainActor in
+            await plugin.previousTrack(using: session)
+        }
+        return true
+    }
+
+    @discardableResult
+    func nextTrack() -> Bool {
+        guard let session, let plugin = engine.playbackControlPlugin else { return false }
+        Task { @MainActor in
+            await plugin.nextTrack(using: session)
         }
         return true
     }
@@ -172,6 +199,8 @@ final class LyricsCoordinator {
     private func startObservationBridge() {
         withObservationTracking {
             _ = engine.displayState
+            _ = engine.currentTrackSummary
+            _ = engine.isPlaying
             _ = preferences.maxBarWidth
             _ = preferences.fontSize
         } onChange: { [weak self] in

@@ -8,6 +8,7 @@ import Observation
 public final class LyricsSyncEngine {
     public private(set) var displayState: MenuBarDisplayState = .icon
     public private(set) var currentTrackSummary: String?
+    public private(set) var isPlaying: Bool = false
 
     public let registry: PluginRegistry
     public let preferences: UserPreferences
@@ -183,10 +184,12 @@ public final class LyricsSyncEngine {
               let track = activeTrack else {
             displayState = .icon
             currentTrackSummary = nil
+            isPlaying = false
             return
         }
 
         currentTrackSummary = track.displaySummary
+        isPlaying = snapshot.isPlaying
         let elapsed = snapshot.elapsedTime(at: now, offsetMs: preferences.lyricsOffsetMs)
 
         let resolvedText: String

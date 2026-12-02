@@ -11,6 +11,7 @@
 typedef void (*MRRegisterNotificationsFn)(dispatch_queue_t queue);
 typedef void (^MRListCompletion)(NSArray *items, CFErrorRef error);
 typedef void (*MRGetClientsFn)(dispatch_queue_t queue, MRListCompletion completion);
+typedef void (*MRGetActiveClientFn)(id origin, dispatch_queue_t queue, void (^completion)(id client, CFErrorRef error));
 typedef void (*MRGetPlayersFn)(id client, id origin, dispatch_queue_t queue, MRListCompletion completion);
 typedef CFTypeRef (*MRCreatePathFn)(id origin, id client, id player);
 typedef id (*MRGetOriginFn)(void);
@@ -22,11 +23,15 @@ typedef void (*MRGetInfoFn)(id path, Boolean artwork, dispatch_queue_t queue, vo
 typedef void (*MRGetStateFn)(id path, dispatch_queue_t queue, void (^completion)(uint32_t state));
 typedef Boolean (*MRSendToPlayerFn)(uint32_t command, CFDictionaryRef options, id path, uint32_t flags,
                                     dispatch_queue_t queue, void (^completion)(uint32_t error, CFArrayRef statuses));
+typedef void (*MRSetOverrideEnabledFn)(Boolean enabled);
+typedef void (*MRSetOverriddenAppFn)(CFStringRef displayID);
 
 enum {
     kPurreMRPlay = 0,
     kPurreMRPause = 1,
     kPurreMRTogglePlayPause = 2,
+    kPurreMRNextTrack = 4,
+    kPurreMRPreviousTrack = 5,
 };
 
 enum {
@@ -36,6 +41,7 @@ enum {
 
 static MRRegisterNotificationsFn sRegisterNotifications = NULL;
 static MRGetClientsFn sGetClients = NULL;
+static MRGetActiveClientFn sGetActiveClient = NULL;
 static MRGetPlayersFn sGetPlayers = NULL;
 static MRCreatePathFn sCreatePath = NULL;
 static MRGetOriginFn sGetLocalOrigin = NULL;
@@ -46,11 +52,16 @@ static MRIsResolvedFn sIsResolved = NULL;
 static MRGetInfoFn sGetInfo = NULL;
 static MRGetStateFn sGetState = NULL;
 static MRSendToPlayerFn sSendToPlayer = NULL;
+static MRSetOverrideEnabledFn sSetOverrideEnabled = NULL;
+static MRSetOverriddenAppFn sSetOverriddenApp = NULL;
 
 static NSSet<NSString *> *sEnabledBundles = nil;
 static id sDisplayedPath = nil;
 static NSMutableDictionary<NSString *, id> *sCachedPathsByBundle = nil;
 static NSUInteger sFetchGeneration = 0;
+
+static NSMutableArray<NSDictionary *> *sPendingCommands = nil;
+static BOOL sCommandInFlight = NO;
 
 static NSString *sNotifInfoDidChange = nil;
 static NSString *sNotifIsPlayingDidChange = nil;
@@ -222,12 +233,9 @@ static void fetchAndEmit(int hintPID) {
                         dispatch_group_enter(pending);
                         sGetState(path, q, ^(uint32_t state) {
                             BOOL isPlaying = (state == kPurrePlaybackStatePlaying);
-                            // Keep the best path per bundle (prefer playing player if an app has multiple players).
                             if (!latestPaths[bundle] || isPlaying) {
                                 latestPaths[bundle] = path;
                             }
-                            // Selection priority among enabled music apps:
-                            // 1) Playing > Paused; 2) Notifying app; 3) Currently displayed player.
                             int score = (isPlaying ? 4 : 0)
                                       + (pid == hintPID ? 2 : 0)
                                       + ([path isEqual:sDisplayedPath] ? 1 : 0);
@@ -269,52 +277,127 @@ static void fetchAndEmit(int hintPID) {
     });
 }
 
-static void dispatchTargetedToggleOnPath(id targetPath, pid_t targetPID) {
-    if (!targetPath || !sIsResolved(targetPath)) {
-        return;
-    }
+// MARK: - Targeted Command Queue (Isolated From Chrome / Non-Targeted Players)
+
+static void drainCommandQueue(void);
+
+static void finishCurrentCommand(BOOL didOverride, NSString *previousBundle, pid_t targetPID) {
     dispatch_queue_t q = dispatch_get_main_queue();
 
-    void (^refreshShortly)(void) = ^{
+    if (didOverride && sSetOverrideEnabled) {
+        if (previousBundle.length > 0 && sSetOverriddenApp) {
+            sSetOverriddenApp((__bridge CFStringRef)previousBundle);
+        }
+        sSetOverrideEnabled(false);
+    }
+
+    if (targetPID > 0) {
         dispatch_after(
             dispatch_time(DISPATCH_TIME_NOW, (int64_t)(120 * NSEC_PER_MSEC)),
             q,
             ^{ fetchAndEmit(targetPID); }
         );
-    };
+    }
 
-    // Route command exclusively to this exact resolved MRPlayerPath (never touches Chrome or other apps).
-    sSendToPlayer(kPurreMRTogglePlayPause, NULL, targetPath, 0, q, ^(uint32_t err, CFArrayRef statuses) {
-        NSArray *arr = (__bridge NSArray *)statuses;
-        BOOL unsupported = NO;
-        for (id status in arr) {
-            if ([status respondsToSelector:@selector(intValue)] && [status intValue] == kPurreCommandStatusNotSupported) {
-                unsupported = YES;
-                break;
-            }
+    // Brief cooldown before next queued command so mediaremoted finishes settling override state.
+    dispatch_after(
+        dispatch_time(DISPATCH_TIME_NOW, (int64_t)(30 * NSEC_PER_MSEC)),
+        q,
+        ^{
+            sCommandInFlight = NO;
+            drainCommandQueue();
         }
-        if (err == 0 && !unsupported) {
-            refreshShortly();
+    );
+}
+
+static void executeVerifiedSendOnTarget(uint32_t command,
+                                        NSString *bundleID,
+                                        id targetPath,
+                                        pid_t targetPID,
+                                        BOOL didOverride,
+                                        NSString *previousBundle) {
+    dispatch_queue_t q = dispatch_get_main_queue();
+    id origin = sGetLocalOrigin();
+
+    // Hard safety invariant: verify mediaremoted's elected target matches `bundleID` before sending!
+    // This guarantees we NEVER accidentally pause/resume Chrome or another unselected music app.
+    sGetActiveClient(origin, q, ^(id activeClient, CFErrorRef err) {
+        NSString *activeBundle = err ? nil : bundleIDForClient(activeClient, NULL);
+        if (![activeBundle isEqualToString:bundleID]) {
+            finishCurrentCommand(didOverride, previousBundle, 0);
             return;
         }
-        // Fallback for players that only register explicit Play/Pause rather than TogglePlayPause.
-        sGetState(targetPath, q, ^(uint32_t state) {
-            uint32_t explicitCmd = (state == kPurrePlaybackStatePlaying) ? kPurreMRPause : kPurreMRPlay;
-            sSendToPlayer(explicitCmd, NULL, targetPath, 0, q, ^(uint32_t fallbackErr, CFArrayRef fallbackStatuses) {
-                (void)fallbackErr;
-                (void)fallbackStatuses;
-                refreshShortly();
-            });
+
+        sSendToPlayer(command, NULL, targetPath, 0, q, ^(uint32_t sendErr, CFArrayRef statuses) {
+            NSArray *arr = (__bridge NSArray *)statuses;
+            BOOL unsupported = NO;
+            for (id status in arr) {
+                if ([status respondsToSelector:@selector(intValue)] && [status intValue] == kPurreCommandStatusNotSupported) {
+                    unsupported = YES;
+                    break;
+                }
+            }
+            if ((sendErr != 0 || unsupported) && command == kPurreMRTogglePlayPause) {
+                sGetState(targetPath, q, ^(uint32_t state) {
+                    uint32_t explicitCmd = (state == kPurrePlaybackStatePlaying) ? kPurreMRPause : kPurreMRPlay;
+                    sSendToPlayer(explicitCmd, NULL, targetPath, 0, q, ^(uint32_t fbErr, CFArrayRef fbStatuses) {
+                        (void)fbErr;
+                        (void)fbStatuses;
+                        finishCurrentCommand(didOverride, previousBundle, targetPID);
+                    });
+                });
+                return;
+            }
+            finishCurrentCommand(didOverride, previousBundle, targetPID);
         });
     });
 }
 
-static void togglePlayerByBundleID(NSString *bundleID) {
+static void resolveAndExecuteCommand(uint32_t command, NSString *bundleID) {
     if (bundleID.length == 0 || ![sEnabledBundles containsObject:bundleID]) {
+        finishCurrentCommand(NO, nil, 0);
         return;
     }
 
-    // First check cached resolved player path if its process is still alive and matches bundleID.
+    dispatch_queue_t q = dispatch_get_main_queue();
+    id origin = sGetLocalOrigin();
+
+    void (^proceedWithPath)(id, pid_t) = ^(id targetPath, pid_t targetPID) {
+        if (!targetPath || !sIsResolved(targetPath)) {
+            finishCurrentCommand(NO, nil, 0);
+            return;
+        }
+
+        // Check who currently owns system NowPlaying. On macOS 26, mediaremoted routes SendCommand
+        // to the active NowPlaying client, so when another app (e.g. Chrome) is active, we temporarily
+        // override the active NowPlaying application to `bundleID`, send the command, and restore it.
+        sGetActiveClient(origin, q, ^(id currentActive, CFErrorRef err) {
+            NSString *prevBundle = err ? nil : bundleIDForClient(currentActive, NULL);
+            if ([prevBundle isEqualToString:bundleID]) {
+                executeVerifiedSendOnTarget(command, bundleID, targetPath, targetPID, NO, nil);
+                return;
+            }
+
+            if (!sSetOverrideEnabled || !sSetOverriddenApp) {
+                // Cannot safely isolate target from active client; abort rather than hitting Chrome.
+                finishCurrentCommand(NO, nil, 0);
+                return;
+            }
+
+            sSetOverrideEnabled(true);
+            sSetOverriddenApp((__bridge CFStringRef)bundleID);
+
+            dispatch_after(
+                dispatch_time(DISPATCH_TIME_NOW, (int64_t)(35 * NSEC_PER_MSEC)),
+                q,
+                ^{
+                    executeVerifiedSendOnTarget(command, bundleID, targetPath, targetPID, YES, prevBundle);
+                }
+            );
+        });
+    };
+
+    // Fast path: reuse live cached path for `bundleID`.
     id cachedPath = nil;
     pid_t cachedPID = 0;
     if (sDisplayedPath) {
@@ -331,29 +414,54 @@ static void togglePlayerByBundleID(NSString *bundleID) {
         }
     }
     if (cachedPath && cachedPID > 0 && [NSRunningApplication runningApplicationWithProcessIdentifier:cachedPID] != nil) {
-        dispatchTargetedToggleOnPath(cachedPath, cachedPID);
+        proceedWithPath(cachedPath, cachedPID);
         return;
     }
 
-    // Otherwise resolve a fresh player path strictly for `bundleID` without touching any other client.
-    dispatch_queue_t q = dispatch_get_main_queue();
-    id origin = sGetLocalOrigin();
+    // Slow path: resolve fresh MRPlayerPath strictly for `bundleID`.
     sGetClients(q, ^(NSArray *clients, CFErrorRef error) {
-        if (error) return;
+        if (error) {
+            finishCurrentCommand(NO, nil, 0);
+            return;
+        }
         for (id client in clients) {
             pid_t pid = 0;
             NSString *b = bundleIDForClient(client, &pid);
             if (![b isEqualToString:bundleID]) continue;
             sGetPlayers(client, origin, q, ^(NSArray *players, CFErrorRef perr) {
-                if (perr || players.count == 0) return;
-                id path = CFBridgingRelease(sCreatePath(origin, client, players.firstObject));
-                if (path && sIsResolved(path)) {
-                    dispatchTargetedToggleOnPath(path, pid);
+                if (perr || players.count == 0) {
+                    finishCurrentCommand(NO, nil, 0);
+                    return;
                 }
+                id path = CFBridgingRelease(sCreatePath(origin, client, players.firstObject));
+                proceedWithPath(path, pid);
             });
             return;
         }
+        finishCurrentCommand(NO, nil, 0);
     });
+}
+
+static void drainCommandQueue(void) {
+    if (sCommandInFlight || sPendingCommands.count == 0) {
+        return;
+    }
+    NSDictionary *entry = sPendingCommands.firstObject;
+    [sPendingCommands removeObjectAtIndex:0];
+    sCommandInFlight = YES;
+
+    uint32_t command = [entry[@"command"] unsignedIntValue];
+    NSString *bundleID = entry[@"bundleID"];
+    resolveAndExecuteCommand(command, bundleID);
+}
+
+static void enqueueTargetedCommand(uint32_t command, NSString *bundleID) {
+    if (bundleID.length == 0) return;
+    if (sPendingCommands.count >= 8) {
+        [sPendingCommands removeObjectAtIndex:0];
+    }
+    [sPendingCommands addObject:@{@"command": @(command), @"bundleID": bundleID}];
+    drainCommandQueue();
 }
 
 static void handleCommandLine(NSString *rawLine) {
@@ -377,7 +485,15 @@ static void handleCommandLine(NSString *rawLine) {
     } else if ([cmd hasPrefix:@"toggle "]) {
         NSString *bundleID = [[cmd substringFromIndex:@"toggle ".length]
             stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
-        togglePlayerByBundleID(bundleID);
+        enqueueTargetedCommand(kPurreMRTogglePlayPause, bundleID);
+    } else if ([cmd hasPrefix:@"previous "]) {
+        NSString *bundleID = [[cmd substringFromIndex:@"previous ".length]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        enqueueTargetedCommand(kPurreMRPreviousTrack, bundleID);
+    } else if ([cmd hasPrefix:@"next "]) {
+        NSString *bundleID = [[cmd substringFromIndex:@"next ".length]
+            stringByTrimmingCharactersInSet:[NSCharacterSet whitespaceAndNewlineCharacterSet]];
+        enqueueTargetedCommand(kPurreMRNextTrack, bundleID);
     } else if ([cmd isEqualToString:@"refresh"]) {
         fetchAndEmit(0);
     } else if ([cmd isEqualToString:@"quit"]) {
@@ -460,6 +576,7 @@ void purre_bridge_bootstrap(void) {
 
     sRegisterNotifications = (MRRegisterNotificationsFn)dlsym(handle, "MRMediaRemoteRegisterForNowPlayingNotifications");
     sGetClients = (MRGetClientsFn)dlsym(handle, "MRMediaRemoteGetNowPlayingClients");
+    sGetActiveClient = (MRGetActiveClientFn)dlsym(handle, "MRMediaRemoteGetNowPlayingClientForOrigin");
     sGetPlayers = (MRGetPlayersFn)dlsym(handle, "MRMediaRemoteGetPlayersForClient");
     sCreatePath = (MRCreatePathFn)dlsym(handle, "MRNowPlayingPlayerPathCreate");
     sGetLocalOrigin = (MRGetOriginFn)dlsym(handle, "MRMediaRemoteGetLocalOrigin");
@@ -470,9 +587,11 @@ void purre_bridge_bootstrap(void) {
     sGetInfo = (MRGetInfoFn)dlsym(handle, "MRMediaRemoteGetNowPlayingInfoForPlayer");
     sGetState = (MRGetStateFn)dlsym(handle, "MRMediaRemoteGetPlaybackStateForPlayer");
     sSendToPlayer = (MRSendToPlayerFn)dlsym(handle, "MRMediaRemoteSendCommandToPlayer");
+    sSetOverrideEnabled = (MRSetOverrideEnabledFn)dlsym(handle, "MRMediaRemoteSetNowPlayingApplicationOverrideEnabled");
+    sSetOverriddenApp = (MRSetOverriddenAppFn)dlsym(handle, "MRMediaRemoteSetOverriddenNowPlayingApplication");
 
-    if (!sRegisterNotifications || !sGetClients || !sGetPlayers || !sCreatePath || !sGetLocalOrigin ||
-        !sGetClient || !sGetClientPID || !sIsResolved || !sGetInfo || !sGetState || !sSendToPlayer) {
+    if (!sRegisterNotifications || !sGetClients || !sGetActiveClient || !sGetPlayers || !sCreatePath ||
+        !sGetLocalOrigin || !sGetClient || !sGetClientPID || !sIsResolved || !sGetInfo || !sGetState || !sSendToPlayer) {
         fprintf(stderr, "PurreMediaBridge: missing required MediaRemote symbols\n");
         fflush(stderr);
         _exit(3);
@@ -495,6 +614,7 @@ void purre_bridge_bootstrap(void) {
     sKeyPlaybackRate = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoPlaybackRate");
 
     sCachedPathsByBundle = [NSMutableDictionary dictionary];
+    sPendingCommands = [NSMutableArray array];
 }
 
 __attribute__((visibility("default")))
