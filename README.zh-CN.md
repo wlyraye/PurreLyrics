@@ -52,6 +52,21 @@
 | **浏览器看视频不串台** | 快捷键或点击经常误把 Bilibili / YouTube 视频暂停 | **严格锁定当前展示歌词的音乐软件**，绝不误触浏览器视频 |
 | **系统隐私弹窗** | 常需要申请辅助功能、屏幕录制或自动化控制权限 | **零系统权限弹窗**，即开即用 |
 
+### 安装与首次打开
+
+1. 前往 [Releases](https://github.com/wlyraye/PurreLyrics/releases) 下载最新版本的 `PurreLyrics-x.y.z.dmg`（或 `.zip`）。
+2. 打开 `.dmg`，将 **PurreLyrics.app** 拖入 **Applications（应用程序）** 文件夹。
+3. **首次打开时的 macOS 安全提示处理**：
+   因为 PurreLyrics 是免费开源项目，目前未购买 Apple Developer 商业公证证书，macOS 首次打开下载的应用时可能会提示 **「已损坏，无法打开」** 或 **「无法验证开发者」**。
+
+   打开 **终端（Terminal）** 运行下面这一行命令清除下载隔离属性，之后即可正常打开（仅首次需要执行一次）：
+
+   ```sh
+   xattr -cr /Applications/PurreLyrics.app
+   ```
+
+   > 如果系统提示的是「已阻止使用」而非「已损坏」，也可以前往 **系统设置 → 隐私与安全性** 底部点击 **仍要打开**。
+
 ### 核心用法
 
 1. **开始听歌看词**
@@ -87,6 +102,7 @@
 make verify      # 生成工程、编译 PurreLyrics.app 并运行全部 Core 单元测试套件
 make run         # 编译并启动 Debug 版 PurreLyrics.app
 make install     # 编译并安装至 /Applications/PurreLyrics.app 后启动
+make release     # 编译 Universal Release 版本并打包 .dmg / .zip 至 build/release/
 ```
 
 ### 版权声明

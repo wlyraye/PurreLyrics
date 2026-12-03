@@ -52,6 +52,21 @@
 | **No browser video mix-ups** | Shortcuts or clicks often pause Bilibili / YouTube videos by mistake | **Strictly targets the active music app** — never touches browser videos |
 | **System privacy popups** | Often prompts for Accessibility, Screen Recording, or Automation access | **Zero system permission popups** — ready right away |
 
+### Installation & First Launch
+
+1. Download the latest `PurreLyrics-x.y.z.dmg` (or `.zip`) from [Releases](https://github.com/wlyraye/PurreLyrics/releases).
+2. Open the `.dmg` and drag **PurreLyrics.app** into your **Applications** folder.
+3. **First-time macOS Gatekeeper notice**:
+   Because PurreLyrics is a free open-source project without a paid Apple Developer notarization certificate, macOS may say **"PurreLyrics is damaged and can't be opened"** or **"cannot be opened because the developer cannot be verified"** on first launch.
+
+   Open **Terminal** and run this one-time command to clear the download quarantine attribute, then open PurreLyrics normally:
+
+   ```sh
+   xattr -cr /Applications/PurreLyrics.app
+   ```
+
+   > If macOS shows a "blocked from use" message instead of "is damaged", you can also open **System Settings → Privacy & Security** and click **Open Anyway**.
+
 ### Core Usage
 
 1. **Start Listening**
@@ -87,6 +102,7 @@
 make verify      # Generate project, build PurreLyrics.app, and run all Core unit test suites
 make run         # Build and launch Debug PurreLyrics.app
 make install     # Build, install to /Applications/PurreLyrics.app, and launch
+make release     # Build Universal Release app and package .dmg / .zip into build/release/
 ```
 
 ### License & Copyright
