@@ -585,6 +585,16 @@
         }
       }
     },
+    "Purrely artwork belongs to Yu-Gi-Oh! (© Studio Dice/SHUEISHA, TV TOKYO, KONAMI)." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrely 图像版权归属《游戏王 Yu-Gi-Oh!》（© Studio Dice/SHUEISHA, TV TOKYO, KONAMI）。"
+          }
+        }
+      }
+    },
     "Quit" : {
       "localizations" : {
         "zh-Hans" : {

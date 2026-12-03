@@ -119,7 +119,11 @@ private struct PlayerSourceRow<Drag: Gesture>: View {
     @State private var isHoveringHandle = false
 
     var body: some View {
-        let localizedName = AppIconCache.shared.displayName(for: descriptor.bundleIdentifier) ?? descriptor.displayName
+        let localizedName: String = if descriptor.id == AppleMusicPlugin.playerID {
+            "Apple Music"
+        } else {
+            AppIconCache.shared.displayName(for: descriptor.bundleIdentifier) ?? descriptor.displayName
+        }
         let appIcon = AppIconCache.shared.icon(for: descriptor.bundleIdentifier)
         let installed = AppIconCache.shared.isInstalled(descriptor.bundleIdentifier)
 

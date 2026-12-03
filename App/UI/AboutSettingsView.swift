@@ -30,6 +30,12 @@ struct AboutSettingsView: View {
                     .font(.callout)
                     .foregroundStyle(.secondary)
                     .tint(.accentColor)
+
+                Text("Purrely artwork belongs to Yu-Gi-Oh! (© Studio Dice/SHUEISHA, TV TOKYO, KONAMI).")
+                    .font(.caption)
+                    .foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity)
