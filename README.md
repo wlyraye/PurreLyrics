@@ -57,7 +57,7 @@
 1. Download the latest `PurreLyrics-x.y.z.dmg` (or `.zip`) from [Releases](https://github.com/wlyraye/PurreLyrics/releases).
 2. Open the `.dmg` and drag **PurreLyrics.app** into your **Applications** folder.
 3. **First-time macOS Gatekeeper notice**:
-   Because PurreLyrics is a free open-source project without a paid Apple Developer notarization certificate, macOS may say **"PurreLyrics is damaged and can't be opened"** or **"cannot be opened because the developer cannot be verified"** on first launch.
+   MacOS may say **"PurreLyrics is damaged and can't be opened"** or **"cannot be opened because the developer cannot be verified"** on first launch.
 
    Open **Terminal** and run this one-time command to clear the download quarantine attribute, then open PurreLyrics normally:
 
