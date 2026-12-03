@@ -4,6 +4,7 @@
   <p><strong>原生 macOS 26 纯净菜单栏歌词工具。</strong></p>
 
   <p>
+    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/github/v/release/wlyraye/PurreLyrics?label=Release&color=10B981" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-26.0%2B-111827?logo=apple&logoColor=white" alt="macOS 26+" />
     <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2" />
     <img src="https://img.shields.io/badge/License-MIT-3B82F6" alt="MIT License" />
