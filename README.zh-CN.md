@@ -57,7 +57,7 @@
 1. 前往 [Releases](https://github.com/wlyraye/PurreLyrics/releases) 下载最新版本的 `PurreLyrics-x.y.z.dmg`（或 `.zip`）。
 2. 打开 `.dmg`，将 **PurreLyrics.app** 拖入 **Applications（应用程序）** 文件夹。
 3. **首次打开时的 macOS 安全提示处理**：
-   因为 PurreLyrics 是免费开源项目，目前未购买 Apple Developer 商业公证证书，macOS 首次打开下载的应用时可能会提示 **「已损坏，无法打开」** 或 **「无法验证开发者」**。
+   macOS 首次打开下载的应用时会提示 **「已损坏，无法打开」** 或 **「无法验证开发者」**。
 
    打开 **终端（Terminal）** 运行下面这一行命令清除下载隔离属性，之后即可正常打开（仅首次需要执行一次）：
 
