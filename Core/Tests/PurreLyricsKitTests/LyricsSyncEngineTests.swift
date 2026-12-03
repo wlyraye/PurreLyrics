@@ -193,6 +193,28 @@ struct LyricsSyncEngineTests {
         prefs.lyricsOffsetMs = 400
         #expect(prefs.effectiveLyricsOffsetMs == 600)
     }
+
+    @Test("MenuBarIconStyle persists star, Purrel head, and supported source icons")
+    func menuBarIconStylePersistence() {
+        let suite = "PurreLyricsTests.MenuBarIconStyle"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+
+        let prefs1 = UserPreferences(defaults: defaults)
+        #expect(prefs1.menuBarIconStyle == .star)
+
+        prefs1.menuBarIconStyle = .purrelyHead
+        let prefs2 = UserPreferences(defaults: defaults)
+        #expect(prefs2.menuBarIconStyle == .purrelyHead)
+
+        prefs2.menuBarIconStyle = .netEase
+        let prefs3 = UserPreferences(defaults: defaults)
+        #expect(prefs3.menuBarIconStyle == .netEase)
+
+        prefs3.menuBarIconStyle = .appleMusic
+        let prefs4 = UserPreferences(defaults: defaults)
+        #expect(prefs4.menuBarIconStyle == .appleMusic)
+    }
 }
 
 private struct StubMusicPlugin: MusicSourcePlugin {

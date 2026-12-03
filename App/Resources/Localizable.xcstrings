@@ -72,6 +72,26 @@
         }
       }
     },
+    "Apple Account" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple 账户"
+          }
+        }
+      }
+    },
+    "Apple Music" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apple Music"
+          }
+        }
+      }
+    },
     "Close Window" : {
       "localizations" : {
         "zh-Hans" : {
@@ -139,6 +159,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "左键双击菜单栏歌词切换暂停或播放。"
+          }
+        }
+      }
+    },
+    "Drag to reorder priority" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按住拖动以调整优先顺序"
+          }
+        }
+      }
+    },
+    "Drag to set priority when multiple sources play at once." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "拖动可调整多个来源同时播放时的歌词显示优先级。"
           }
         }
       }
@@ -244,12 +284,72 @@
         }
       }
     },
+    "Icon shown when paused or idle." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "暂停或空闲时显示的菜单栏图标。"
+          }
+        }
+      }
+    },
+    "Installed" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装"
+          }
+        }
+      }
+    },
     "Installed · Official lyrics only" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "已安装 · 仅展示官方原生歌词"
+          }
+        }
+      }
+    },
+    "Installed · Sign in required" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装 · 需要登录"
+          }
+        }
+      }
+    },
+    "Installed · Sign-in expired" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装 · 登录已过期"
+          }
+        }
+      }
+    },
+    "Installed · Signed in" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装 · 已登录"
+          }
+        }
+      }
+    },
+    "Installed · Signed in (%@)" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "已安装 · 已登录 (%@)"
           }
         }
       }
@@ -304,6 +404,16 @@
         }
       }
     },
+    "Menu bar icon" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "菜单栏图标"
+          }
+        }
+      }
+    },
     "Menu bar lyric text size." : {
       "localizations" : {
         "zh-Hans" : {
@@ -324,6 +434,16 @@
         }
       }
     },
+    "Music Note" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "音符标志"
+          }
+        }
+      }
+    },
     "Music Sources" : {
       "comment" : "Settings tab",
       "localizations" : {
@@ -331,6 +451,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "音乐来源"
+          }
+        }
+      }
+    },
+    "NetEase Music" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "网易云音乐"
           }
         }
       }
@@ -445,6 +575,16 @@
         }
       }
     },
+    "Purrel Head" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrel 头部"
+          }
+        }
+      }
+    },
     "Quit" : {
       "localizations" : {
         "zh-Hans" : {
@@ -481,6 +621,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "切换后自动重启生效。"
+          }
+        }
+      }
+    },
+    "Reconnect" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "重新登录"
           }
         }
       }
@@ -555,6 +705,46 @@
         }
       }
     },
+    "Sign In" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录"
+          }
+        }
+      }
+    },
+    "Sign Out" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "退出登录"
+          }
+        }
+      }
+    },
+    "Sign in to Apple Music" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "登录 Apple Music"
+          }
+        }
+      }
+    },
+    "Sign in to Apple Music below. This window closes automatically once connected." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在下方登录 Apple Music，连接成功后窗口会自动关闭。"
+          }
+        }
+      }
+    },
     "Sources" : {
       "comment" : "Settings tab",
       "localizations" : {
@@ -562,6 +752,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "来源"
+          }
+        }
+      }
+    },
+    "Star" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "星星"
           }
         }
       }

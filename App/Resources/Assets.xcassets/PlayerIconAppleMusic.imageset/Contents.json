@@ -1,17 +1,17 @@
 {
   "images" : [
     {
-      "filename" : "MenuBarIcon@1x.png",
+      "filename" : "PlayerIconAppleMusic@1x.png",
       "idiom" : "universal",
       "scale" : "1x"
     },
     {
-      "filename" : "MenuBarIcon@2x.png",
+      "filename" : "PlayerIconAppleMusic@2x.png",
       "idiom" : "universal",
       "scale" : "2x"
     },
     {
-      "filename" : "MenuBarIcon@3x.png",
+      "filename" : "PlayerIconAppleMusic@3x.png",
       "idiom" : "universal",
       "scale" : "3x"
     }

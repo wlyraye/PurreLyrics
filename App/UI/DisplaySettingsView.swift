@@ -1,3 +1,4 @@
+import AppKit
 import PurreLyricsKit
 import SwiftUI
 
@@ -67,6 +68,20 @@ struct DisplaySettingsView: View {
                     .fixedSize()
                 }
 
+                if preferences.pausedDisplayMode == .collapseToIcon {
+                    Divider()
+                        .opacity(0.45)
+
+                    SettingRow(
+                        symbol: "sparkles",
+                        tint: .purple,
+                        title: "Menu bar icon",
+                        subtitle: "Icon shown when paused or idle."
+                    ) {
+                        MenuBarIconPicker(selection: $preferences.menuBarIconStyle)
+                    }
+                }
+
                 Divider()
                     .opacity(0.45)
 
@@ -105,5 +120,75 @@ struct DisplaySettingsView: View {
     private static func formattedOffset(_ ms: Int) -> String {
         if ms > 0 { return "+\(ms) ms" }
         return "\(ms) ms"
+    }
+}
+
+private struct MenuBarIconPicker: View {
+    @Binding var selection: MenuBarIconStyle
+
+    var body: some View {
+        Menu {
+            Picker("Menu bar icon", selection: $selection) {
+                ForEach(MenuBarIconStyle.allCases) { style in
+                    Label {
+                        Text(label(for: style))
+                    } icon: {
+                        Image(nsImage: Self.templateIcon(for: style, size: 16))
+                    }
+                    .tag(style)
+                }
+            }
+            .pickerStyle(.inline)
+            .labelsHidden()
+        } label: {
+            HStack(spacing: 6) {
+                Image(nsImage: Self.templateIcon(for: selection, size: 16))
+                    .renderingMode(.template)
+                    .resizable()
+                    .interpolation(.high)
+                    .aspectRatio(contentMode: .fit)
+                    .frame(width: 16, height: 16)
+                Image(systemName: "chevron.up.chevron.down")
+                    .font(.system(size: 9, weight: .semibold))
+                    .foregroundStyle(.secondary)
+            }
+            .padding(.horizontal, 9)
+            .padding(.vertical, 5)
+            .background {
+                RoundedRectangle(cornerRadius: 7, style: .continuous)
+                    .fill(Color.primary.opacity(0.06))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.10), lineWidth: 0.5)
+                    }
+            }
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+    }
+
+    private func label(for style: MenuBarIconStyle) -> LocalizedStringKey {
+        switch style {
+        case .star: "Star"
+        case .purrelyHead: "Purrel Head"
+        case .netEase: "NetEase Music"
+        case .appleMusic: "Apple Music"
+        }
+    }
+
+    private static func templateIcon(for style: MenuBarIconStyle, size: CGFloat) -> NSImage {
+        if let base = NSImage(named: style.assetName),
+           let copy = base.copy() as? NSImage {
+            copy.isTemplate = true
+            copy.size = NSSize(width: size, height: size)
+            return copy
+        }
+        let fallback = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil) ?? NSImage()
+        fallback.isTemplate = true
+        fallback.size = NSSize(width: size, height: size)
+        return fallback
     }
 }

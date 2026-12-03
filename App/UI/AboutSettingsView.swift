@@ -4,10 +4,12 @@ import SwiftUI
 struct AboutSettingsView: View {
     var body: some View {
         VStack(spacing: 12) {
-            Image(nsImage: NSApp.applicationIconImage)
+            Image(nsImage: Self.bundleAppIcon)
                 .resizable()
                 .interpolation(.high)
                 .frame(width: 96, height: 96)
+                .clipShape(RoundedRectangle(cornerRadius: 21.5, style: .continuous))
+                .shadow(color: .black.opacity(0.14), radius: 6, y: 2)
                 .accessibilityHidden(true)
 
             VStack(spacing: 6) {
@@ -39,6 +41,14 @@ struct AboutSettingsView: View {
     private static let creditText: AttributedString = (try? AttributedString(
         markdown: "Created by [Qixiang Liu](https://github.com/wlyraye)"
     )) ?? AttributedString("Created by Qixiang Liu")
+
+    private static var bundleAppIcon: NSImage {
+        if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"),
+           let image = NSImage(contentsOf: url) {
+            return image
+        }
+        return NSApp.applicationIconImage
+    }
 
     private static var versionString: String {
         let info = Bundle.main.infoDictionary

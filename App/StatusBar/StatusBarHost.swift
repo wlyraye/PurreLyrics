@@ -14,10 +14,12 @@ final class StatusBarHost: NSObject {
     var onNextTrack: (() -> Bool)?
     var onOpenSettings: (() -> Void)?
     var currentTrackSummaryProvider: () -> String? = { nil }
+    var currentPlayerIconAssetNameProvider: () -> String? = { nil }
     var isPlayingProvider: () -> Bool = { false }
 
     private var statusItem: NSStatusItem?
     private var iconImageView: NSImageView?
+    private var appliedIconStyle: MenuBarIconStyle?
     private var lyricView: MarqueeLyricView?
     private var gestureOverlay: StatusBarGestureOverlayView?
 
@@ -34,16 +36,12 @@ final class StatusBarHost: NSObject {
         if let button = item.button {
             button.setAccessibilityIdentifier(Self.accessibilityIdentifier)
             button.setAccessibilityLabel("PurreLyrics")
+            button.toolTip = "PurreLyrics"
             (button.cell as? NSButtonCell)?.highlightsBy = []
 
             let iv = NSImageView()
-            if let customIcon = NSImage(named: "MenuBarIcon") {
-                customIcon.isTemplate = true
-                customIcon.size = NSSize(width: 18, height: 18)
-                iv.image = customIcon
-            } else {
-                iv.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: "PurreLyrics")
-            }
+            iv.image = Self.makeMenuBarIcon(for: .star)
+            appliedIconStyle = .star
             iv.imageScaling = .scaleProportionallyDown
             iv.translatesAutoresizingMaskIntoConstraints = false
             iv.setAccessibilityElement(false)
@@ -83,8 +81,13 @@ final class StatusBarHost: NSObject {
         statusItem = item
     }
 
-    func apply(state: MenuBarDisplayState, maxBarWidth: Double, fontSize: Double) {
+    func apply(state: MenuBarDisplayState, maxBarWidth: Double, fontSize: Double, iconStyle: MenuBarIconStyle) {
         guard let statusItem, let button = statusItem.button else { return }
+
+        if appliedIconStyle != iconStyle {
+            iconImageView?.image = Self.makeMenuBarIcon(for: iconStyle)
+            appliedIconStyle = iconStyle
+        }
 
         switch state {
         case .icon:
@@ -116,7 +119,7 @@ final class StatusBarHost: NSObject {
                 lineDuration: lineDuration,
                 isPaused: isPaused
             )
-            button.toolTip = text
+            button.toolTip = "PurreLyrics"
         }
 
         refreshOpenDropdownMenu()
@@ -124,7 +127,10 @@ final class StatusBarHost: NSObject {
 
     func refreshOpenDropdownMenu() {
         if let summary = currentTrackSummaryProvider(), !summary.isEmpty {
-            openTrackTitleView?.update(title: summary)
+            openTrackTitleView?.update(
+                title: summary,
+                iconAssetName: currentPlayerIconAssetNameProvider()
+            )
         }
         openTransportView?.update(isPlaying: isPlayingProvider())
     }
@@ -137,7 +143,10 @@ final class StatusBarHost: NSObject {
         menu.minimumWidth = MenuTrackTitleView.menuWidth
 
         if let summary = currentTrackSummaryProvider(), !summary.isEmpty {
-            let titleView = MenuTrackTitleView(title: summary)
+            let titleView = MenuTrackTitleView(
+                title: summary,
+                iconAssetName: currentPlayerIconAssetNameProvider()
+            )
             let titleItem = NSMenuItem()
             titleItem.view = titleView
             menu.addItem(titleItem)
@@ -197,6 +206,22 @@ final class StatusBarHost: NSObject {
 
     @objc private func handleQuit() {
         NSApp.terminate(nil)
+    }
+
+    static func makeMenuBarIcon(for style: MenuBarIconStyle) -> NSImage? {
+        if let raw = NSImage(named: style.assetName),
+           let img = (raw.copy() as? NSImage) ?? Optional(raw) {
+            img.isTemplate = true
+            let pt: CGFloat = switch style {
+            case .star, .purrelyHead: 18
+            case .netEase, .appleMusic: 17
+            }
+            img.size = NSSize(width: pt, height: pt)
+            return img
+        }
+        let fallback = NSImage(systemSymbolName: "music.note", accessibilityDescription: "PurreLyrics")
+        fallback?.isTemplate = true
+        return fallback
     }
 }
 

@@ -5,8 +5,16 @@ public struct NowPlayingTrack: Equatable, Hashable, Sendable {
     public let artist: String
     public let album: String
     public let duration: TimeInterval?
+    /// Optional catalog identifier reported by the music player (e.g. Apple Music iTunes Store adamID).
+    public let externalTrackID: String?
 
-    public init(title: String, artist: String = "", album: String = "", duration: TimeInterval? = nil) {
+    public init(
+        title: String,
+        artist: String = "",
+        album: String = "",
+        duration: TimeInterval? = nil,
+        externalTrackID: String? = nil
+    ) {
         self.title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         self.artist = artist.trimmingCharacters(in: .whitespacesAndNewlines)
         self.album = album.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -15,11 +23,17 @@ public struct NowPlayingTrack: Equatable, Hashable, Sendable {
         } else {
             self.duration = nil
         }
+        let cleanedID = externalTrackID?.trimmingCharacters(in: .whitespacesAndNewlines)
+        self.externalTrackID = (cleanedID?.isEmpty == false) ? cleanedID : nil
     }
 
     public var cacheKey: String {
         let durBucket = duration.map { Int(($0).rounded()) } ?? 0
-        return "\(title.lowercased())|\(artist.lowercased())|\(album.lowercased())|\(durBucket)"
+        let base = "\(title.lowercased())|\(artist.lowercased())|\(album.lowercased())|\(durBucket)"
+        if let externalTrackID {
+            return "\(base)|id:\(externalTrackID)"
+        }
+        return base
     }
 
     public var displaySummary: String {
@@ -31,6 +45,9 @@ public struct NowPlayingTrack: Equatable, Hashable, Sendable {
 
     /// Compares track identity while tolerating tiny duration jitter (< 1.5s) across NowPlaying updates.
     public func isSameTrack(as other: NowPlayingTrack) -> Bool {
+        if let id1 = externalTrackID, let id2 = other.externalTrackID {
+            return id1 == id2 && title == other.title && artist == other.artist
+        }
         guard title == other.title, artist == other.artist, album == other.album else {
             return false
         }
@@ -50,6 +67,8 @@ public struct PlaybackSnapshot: Equatable, Sendable {
     public let playbackRate: Double
     public let anchorElapsed: TimeInterval
     public let anchorTimestamp: Date
+    /// Optional authoritative set of watched bundle IDs currently reporting playing state from the bridge.
+    public let playingBundleIdentifiers: Set<String>?
 
     public init(
         bundleIdentifier: String?,
@@ -59,7 +78,8 @@ public struct PlaybackSnapshot: Equatable, Sendable {
         isPlaying: Bool,
         playbackRate: Double = 1.0,
         anchorElapsed: TimeInterval = 0,
-        anchorTimestamp: Date = Date()
+        anchorTimestamp: Date = Date(),
+        playingBundleIdentifiers: Set<String>? = nil
     ) {
         self.bundleIdentifier = bundleIdentifier
         self.pid = pid
@@ -69,6 +89,7 @@ public struct PlaybackSnapshot: Equatable, Sendable {
         self.playbackRate = playbackRate.isFinite && playbackRate >= 0 ? playbackRate : (isPlaying ? 1.0 : 0.0)
         self.anchorElapsed = max(0, anchorElapsed.isFinite ? anchorElapsed : 0)
         self.anchorTimestamp = anchorTimestamp
+        self.playingBundleIdentifiers = playingBundleIdentifiers
     }
 
     /// Extrapolates current playback position in seconds at `now`, applying user offset in milliseconds.

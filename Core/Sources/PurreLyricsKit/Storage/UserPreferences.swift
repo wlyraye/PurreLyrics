@@ -69,6 +69,24 @@ public enum PausedDisplayMode: String, CaseIterable, Identifiable, Sendable {
     public var id: Self { self }
 }
 
+public enum MenuBarIconStyle: String, CaseIterable, Identifiable, Sendable {
+    case star = "star"
+    case purrelyHead = "purrely_head"
+    case netEase = "netease"
+    case appleMusic = "apple_music"
+
+    public var id: Self { self }
+
+    public var assetName: String {
+        switch self {
+        case .star: "MenuBarIconStar"
+        case .purrelyHead: "MenuBarIconPurrely"
+        case .netEase: "PlayerIconNetEase"
+        case .appleMusic: "PlayerIconAppleMusic"
+        }
+    }
+}
+
 @MainActor
 @Observable
 public final class UserPreferences {
@@ -76,8 +94,10 @@ public final class UserPreferences {
         static let maxBarWidth = "maxBarWidth.v1"
         static let fontSize = "fontSize.v1"
         static let pausedDisplayMode = "pausedDisplayMode.v1"
+        static let menuBarIconStyle = "menuBarIconStyle.v1"
         static let lyricsOffsetMs = "lyricsOffsetMs.v1"
         static let enabledPlayerIDs = "enabledPlayerIDs.v1"
+        static let playerPriorityOrder = "playerPriorityOrder.v1"
         static let selectedSettingsTab = "selectedSettingsTab.v1"
     }
 
@@ -127,6 +147,13 @@ public final class UserPreferences {
         }
     }
 
+    public var menuBarIconStyle: MenuBarIconStyle {
+        didSet {
+            defaults.set(menuBarIconStyle.rawValue, forKey: Keys.menuBarIconStyle)
+            onChange?()
+        }
+    }
+
     public var lyricsOffsetMs: Int {
         didSet {
             let clamped = min(5000, max(-5000, lyricsOffsetMs))
@@ -142,6 +169,14 @@ public final class UserPreferences {
     public var enabledPlayerIDs: Set<String> {
         didSet {
             defaults.set(Array(enabledPlayerIDs).sorted(), forKey: Keys.enabledPlayerIDs)
+            onChange?()
+        }
+    }
+
+    /// Ordered player IDs determining which source wins when multiple enabled players play simultaneously.
+    public var playerPriorityOrder: [String] {
+        didSet {
+            defaults.set(playerPriorityOrder, forKey: Keys.playerPriorityOrder)
             onChange?()
         }
     }
@@ -168,13 +203,26 @@ public final class UserPreferences {
             self.pausedDisplayMode = .collapseToIcon
         }
 
+        if let rawIcon = defaults.string(forKey: Keys.menuBarIconStyle),
+           let parsedIcon = MenuBarIconStyle(rawValue: rawIcon) {
+            self.menuBarIconStyle = parsedIcon
+        } else {
+            self.menuBarIconStyle = .star
+        }
+
         let savedOffset = defaults.object(forKey: Keys.lyricsOffsetMs) as? Int ?? 0
         self.lyricsOffsetMs = min(5000, max(-5000, savedOffset))
 
         if let savedPlayers = defaults.stringArray(forKey: Keys.enabledPlayerIDs) {
             self.enabledPlayerIDs = Set(savedPlayers)
         } else {
-            self.enabledPlayerIDs = [NetEaseMusicPlugin.playerID]
+            self.enabledPlayerIDs = [NetEaseMusicPlugin.playerID, AppleMusicPlugin.playerID]
+        }
+
+        if let savedOrder = defaults.stringArray(forKey: Keys.playerPriorityOrder), !savedOrder.isEmpty {
+            self.playerPriorityOrder = savedOrder
+        } else {
+            self.playerPriorityOrder = [NetEaseMusicPlugin.playerID, AppleMusicPlugin.playerID]
         }
 
         self.selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsTab) ?? "display"
@@ -190,5 +238,37 @@ public final class UserPreferences {
         } else {
             enabledPlayerIDs.remove(playerID)
         }
+    }
+
+    /// Returns all plugins from `registry` sorted by `playerPriorityOrder` (unknown new plugins follow in registry order).
+    public func orderedPlugins(from registry: PluginRegistry) -> [any MusicSourcePlugin] {
+        var result: [any MusicSourcePlugin] = []
+        var seen: Set<String> = []
+        for id in playerPriorityOrder {
+            if let plugin = registry.plugin(id: id), seen.insert(id).inserted {
+                result.append(plugin)
+            }
+        }
+        for plugin in registry.plugins where seen.insert(plugin.descriptor.id).inserted {
+            result.append(plugin)
+        }
+        return result
+    }
+
+    /// Returns zero-based priority index (smaller = higher priority) for `playerID` in `registry`.
+    public func priorityIndex(for playerID: String, in registry: PluginRegistry) -> Int {
+        let ordered = orderedPlugins(from: registry)
+        return ordered.firstIndex { $0.descriptor.id == playerID } ?? ordered.count
+    }
+
+    /// Reorders `playerID` to `destinationIndex` across the full ordered list of `registry`.
+    public func movePlayer(id playerID: String, toIndex destinationIndex: Int, in registry: PluginRegistry) {
+        var ids = orderedPlugins(from: registry).map(\.descriptor.id)
+        guard let sourceIndex = ids.firstIndex(of: playerID) else { return }
+        let clampedDest = min(max(0, destinationIndex), ids.count - 1)
+        guard sourceIndex != clampedDest else { return }
+        let moved = ids.remove(at: sourceIndex)
+        ids.insert(moved, at: clampedDest)
+        playerPriorityOrder = ids
     }
 }

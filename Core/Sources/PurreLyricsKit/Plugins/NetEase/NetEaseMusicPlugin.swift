@@ -15,7 +15,8 @@ public struct NetEaseMusicPlugin: MusicSourcePlugin {
     public let descriptor = PlayerDescriptor(
         id: Self.playerID,
         bundleIdentifier: Self.bundleID,
-        displayName: "NetEase Cloud Music"
+        displayName: "NetEase Cloud Music",
+        iconAssetName: "PlayerIconNetEase"
     )
 
     private let http: any HTTPDataFetching

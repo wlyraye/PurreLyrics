@@ -56,6 +56,7 @@ static MRSetOverrideEnabledFn sSetOverrideEnabled = NULL;
 static MRSetOverriddenAppFn sSetOverriddenApp = NULL;
 
 static NSSet<NSString *> *sEnabledBundles = nil;
+static NSArray<NSString *> *sWatchedBundlesOrder = nil;
 static id sDisplayedPath = nil;
 static NSMutableDictionary<NSString *, id> *sCachedPathsByBundle = nil;
 static NSUInteger sFetchGeneration = 0;
@@ -77,6 +78,8 @@ static NSString *sKeyDuration = nil;
 static NSString *sKeyElapsedTime = nil;
 static NSString *sKeyTimestamp = nil;
 static NSString *sKeyPlaybackRate = nil;
+static NSString *sKeyStoreIdentifier = nil;
+static NSString *sKeySubscriptionIdentifier = nil;
 
 static pid_t sParentPID = 0;
 static dispatch_source_t sParentWatchdog = NULL;
@@ -148,11 +151,13 @@ static NSString *bundleIDForPath(id path, pid_t *outPID) {
     return bundleIDForClient(client, outPID);
 }
 
-static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid, NSString *bundleID) {
+static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid, NSString *bundleID, NSArray<NSString *> *playingBundles) {
     if (bundleID.length == 0 && pid > 0) {
         NSRunningApplication *app = [NSRunningApplication runningApplicationWithProcessIdentifier:pid];
         bundleID = app.bundleIdentifier;
     }
+
+    NSArray<NSString *> *safePlayingBundles = playingBundles ?: @[];
 
     if (info == nil || info.count == 0) {
         emitJSON(@{
@@ -161,6 +166,7 @@ static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid, NSString *
             @"bundleIdentifier": bundleID ?: [NSNull null],
             @"pid": @(pid),
             @"isPlaying": isPlaying ? @YES : @NO,
+            @"playingBundles": safePlayingBundles,
         });
         return;
     }
@@ -180,6 +186,18 @@ static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid, NSString *
         }
     }
 
+    id externalTrackID = [NSNull null];
+    id rawTrackID = (sKeyStoreIdentifier ? info[sKeyStoreIdentifier] : nil)
+        ?: (sKeySubscriptionIdentifier ? info[sKeySubscriptionIdentifier] : nil);
+    if ([rawTrackID isKindOfClass:[NSNumber class]]) {
+        long long num = [(NSNumber *)rawTrackID longLongValue];
+        if (num > 0) {
+            externalTrackID = [NSString stringWithFormat:@"%lld", num];
+        }
+    } else if ([rawTrackID isKindOfClass:[NSString class]] && [(NSString *)rawTrackID length] > 0) {
+        externalTrackID = rawTrackID;
+    }
+
     // Intentionally omit kMRMediaRemoteNowPlayingInfoArtworkData to keep IPC messages tiny (<300 bytes).
     NSDictionary *payload = @{
         @"type": @"snapshot",
@@ -194,6 +212,8 @@ static void emitSnapshot(NSDictionary *info, BOOL isPlaying, int pid, NSString *
         @"duration": duration,
         @"elapsedTime": elapsed,
         @"timestamp": timestampEpoch,
+        @"externalTrackID": externalTrackID,
+        @"playingBundles": safePlayingBundles,
     };
     emitJSON(payload);
 }
@@ -206,12 +226,14 @@ static void fetchAndEmit(int hintPID) {
     dispatch_queue_t q = dispatch_get_main_queue();
     id origin = sGetLocalOrigin();
     NSSet<NSString *> *watched = [sEnabledBundles copy];
+    NSArray<NSString *> *watchedOrder = [sWatchedBundlesOrder copy] ?: @[];
 
     sGetClients(q, ^(NSArray *clients, CFErrorRef error) {
         if (error || generation != sFetchGeneration) return;
 
         dispatch_group_t pending = dispatch_group_create();
         NSMutableDictionary<NSString *, id> *latestPaths = [NSMutableDictionary dictionary];
+        NSMutableSet<NSString *> *playingBundles = [NSMutableSet set];
         __block id selected = nil;
         __block int bestScore = -1;
         __block BOOL selectedPlaying = NO;
@@ -222,6 +244,8 @@ static void fetchAndEmit(int hintPID) {
             if (bundle.length == 0 || ![watched containsObject:bundle]) {
                 continue;
             }
+            NSUInteger idx = [watchedOrder indexOfObject:bundle];
+            int priorityRank = (idx != NSNotFound) ? (int)(watchedOrder.count - idx) : 0;
 
             dispatch_group_enter(pending);
             sGetPlayers(client, origin, q, ^(NSArray *players, CFErrorRef playerErr) {
@@ -233,12 +257,23 @@ static void fetchAndEmit(int hintPID) {
                         dispatch_group_enter(pending);
                         sGetState(path, q, ^(uint32_t state) {
                             BOOL isPlaying = (state == kPurrePlaybackStatePlaying);
+                            if (isPlaying) {
+                                [playingBundles addObject:bundle];
+                            }
                             if (!latestPaths[bundle] || isPlaying) {
                                 latestPaths[bundle] = path;
                             }
-                            int score = (isPlaying ? 4 : 0)
-                                      + (pid == hintPID ? 2 : 0)
-                                      + ([path isEqual:sDisplayedPath] ? 1 : 0);
+                            // Any playing source always beats paused sources.
+                            // When multiple sources play simultaneously, strictly honor user priority order.
+                            // When all watched sources are paused, keep the currently displayed/recently updated source.
+                            int score;
+                            if (isPlaying) {
+                                score = 100000 + priorityRank * 100 + ([path isEqual:sDisplayedPath] ? 1 : 0);
+                            } else {
+                                score = ([path isEqual:sDisplayedPath] ? 5000 : 0)
+                                      + (pid == hintPID ? 1000 : 0)
+                                      + priorityRank;
+                            }
                             if (score > bestScore) {
                                 bestScore = score;
                                 selected = path;
@@ -255,12 +290,13 @@ static void fetchAndEmit(int hintPID) {
         dispatch_group_notify(pending, q, ^{
             if (generation != sFetchGeneration) return;
             sCachedPathsByBundle = latestPaths;
+            NSArray<NSString *> *playingList = [[playingBundles allObjects] sortedArrayUsingSelector:@selector(compare:)];
 
             if (!selected) {
                 pid_t prevPID = 0;
                 NSString *prevBundle = bundleIDForPath(sDisplayedPath, &prevPID);
                 sDisplayedPath = nil;
-                emitSnapshot(nil, NO, prevPID, prevBundle);
+                emitSnapshot(nil, NO, prevPID, prevBundle, playingList);
                 return;
             }
 
@@ -271,7 +307,7 @@ static void fetchAndEmit(int hintPID) {
                 if (bundle.length == 0) return;
 
                 sDisplayedPath = selected;
-                emitSnapshot((__bridge NSDictionary *)rawInfo, selectedPlaying, pid, bundle);
+                emitSnapshot((__bridge NSDictionary *)rawInfo, selectedPlaying, pid, bundle, playingList);
             });
         });
     });
@@ -472,15 +508,18 @@ static void handleCommandLine(NSString *rawLine) {
 
     if ([cmd isEqualToString:@"watch"] || [cmd hasPrefix:@"watch "]) {
         NSMutableSet<NSString *> *bundles = [NSMutableSet set];
+        NSMutableArray<NSString *> *ordered = [NSMutableArray array];
         if (cmd.length > 6) {
             NSArray<NSString *> *parts = [[cmd substringFromIndex:6] componentsSeparatedByCharactersInSet:[NSCharacterSet whitespaceCharacterSet]];
             for (NSString *part in parts) {
-                if (part.length > 0) {
+                if (part.length > 0 && ![bundles containsObject:part]) {
                     [bundles addObject:part];
+                    [ordered addObject:part];
                 }
             }
         }
         sEnabledBundles = [bundles copy];
+        sWatchedBundlesOrder = [ordered copy];
         fetchAndEmit(0);
     } else if ([cmd hasPrefix:@"toggle "]) {
         NSString *bundleID = [[cmd substringFromIndex:@"toggle ".length]
@@ -612,6 +651,8 @@ void purre_bridge_bootstrap(void) {
     sKeyElapsedTime = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoElapsedTime");
     sKeyTimestamp = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoTimestamp");
     sKeyPlaybackRate = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoPlaybackRate");
+    sKeyStoreIdentifier = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoiTunesStoreIdentifier");
+    sKeySubscriptionIdentifier = loadCFStringSymbol(handle, "kMRMediaRemoteNowPlayingInfoiTunesStoreSubscriptionAdamIdentifier");
 
     sCachedPathsByBundle = [NSMutableDictionary dictionary];
     sPendingCommands = [NSMutableArray array];

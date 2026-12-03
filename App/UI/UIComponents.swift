@@ -240,6 +240,8 @@ final class AppIconCache {
         if let cached = icons[bundleID] { return cached }
         guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleID) else { return nil }
         let icon = NSWorkspace.shared.icon(forFile: url.path)
+        // Request a high-resolution representation so SwiftUI scales crisply on Retina displays.
+        icon.size = NSSize(width: 128, height: 128)
         icons[bundleID] = icon
         return icon
     }

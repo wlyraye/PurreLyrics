@@ -15,6 +15,7 @@ public final class LyricsSyncEngine {
     private let cache: LyricsLRUCache
 
     private var runningPlayerBundleIDs: Set<String> = []
+    private var snapshotsByPluginID: [String: PlaybackSnapshot] = [:]
     private var activePluginID: String?
     private var activeSnapshot: PlaybackSnapshot?
     private var activeTrack: NowPlayingTrack?
@@ -36,7 +37,7 @@ public final class LyricsSyncEngine {
 
     public func setRunningPlayerBundleIDs(_ bundleIDs: Set<String>, now: Date = Date()) {
         runningPlayerBundleIDs = bundleIDs
-        refreshDisplayAndSchedule(now: now)
+        reconcileActiveSession(preferringPluginID: nil, now: now)
     }
 
     public func playerDidLaunch(_ bundleID: String) {
@@ -46,66 +47,63 @@ public final class LyricsSyncEngine {
 
     public func playerDidTerminate(_ bundleID: String, now: Date = Date()) {
         runningPlayerBundleIDs.remove(bundleID)
-        if let activeID = activePluginID,
-           let plugin = registry.plugin(id: activeID),
-           plugin.descriptor.bundleIdentifier == bundleID {
-            clearActiveSession()
+        if let plugin = registry.plugin(forBundleIdentifier: bundleID) {
+            snapshotsByPluginID.removeValue(forKey: plugin.descriptor.id)
         }
-        refreshDisplayAndSchedule(now: now)
+        reconcileActiveSession(preferringPluginID: nil, now: now)
     }
 
     public func preferencesDidChange(now: Date = Date()) {
-        if let activeID = activePluginID, !preferences.isPlayerEnabled(activeID) {
-            clearActiveSession()
+        reconcileActiveSession(preferringPluginID: nil, now: now)
+    }
+
+    /// Clears cached lyrics (including negative misses) for a specific player and re-resolves the active track if needed.
+    public func invalidateLyricsCache(forPlayerID playerID: String, retryIfActive: Bool = true) {
+        let prefix = "\(playerID)|"
+        Task { [weak self] in
+            guard let self else { return }
+            await self.cache.removeAll(withPrefix: prefix)
+            guard retryIfActive,
+                  self.activePluginID == playerID,
+                  let track = self.activeTrack,
+                  let plugin = self.registry.plugin(id: playerID) else { return }
+            self.activeDocument = nil
+            self.lastDisplayedLyric = nil
+            self.startLyricsResolution(for: track, plugin: plugin)
+            self.refreshDisplayAndSchedule(now: Date())
         }
-        refreshDisplayAndSchedule(now: now)
     }
 
     public func handleSnapshot(_ snapshot: PlaybackSnapshot, now: Date = Date()) {
+        if let authoritativePlaying = snapshot.playingBundleIdentifiers {
+            for (pluginID, stored) in snapshotsByPluginID where stored.isPlaying {
+                guard let storedBundle = stored.bundleIdentifier,
+                      !authoritativePlaying.contains(storedBundle) else { continue }
+                snapshotsByPluginID[pluginID] = freezeSnapshot(stored, at: now)
+            }
+        }
+
         guard let bundleID = snapshot.bundleIdentifier,
               let plugin = registry.plugin(forBundleIdentifier: bundleID),
               preferences.isPlayerEnabled(plugin.descriptor.id) else {
             // Another app (e.g. Chrome/Safari) took over NowPlaying, or no client is active.
             // If our tracked music player was marked as playing, freeze it cleanly into paused state.
-            if let current = activeSnapshot, current.isPlaying {
-                let frozenElapsed = current.elapsedTime(at: now, offsetMs: 0)
-                activeSnapshot = PlaybackSnapshot(
-                    bundleIdentifier: current.bundleIdentifier,
-                    pid: current.pid,
-                    active: current.active,
-                    track: current.track,
-                    isPlaying: false,
-                    playbackRate: 0,
-                    anchorElapsed: frozenElapsed,
-                    anchorTimestamp: now
-                )
-                refreshDisplayAndSchedule(now: now)
+            if let activeID = activePluginID, let current = snapshotsByPluginID[activeID], current.isPlaying {
+                snapshotsByPluginID[activeID] = freezeSnapshot(current, at: now)
+                reconcileActiveSession(preferringPluginID: activeID, now: now)
             }
             return
         }
 
         runningPlayerBundleIDs.insert(bundleID)
 
-        guard snapshot.active, let track = snapshot.track, !track.title.isEmpty else {
-            if activePluginID == plugin.descriptor.id {
-                clearActiveSession()
-                refreshDisplayAndSchedule(now: now)
-            }
-            return
+        if snapshot.active, let track = snapshot.track, !track.title.isEmpty {
+            snapshotsByPluginID[plugin.descriptor.id] = snapshot
+        } else {
+            snapshotsByPluginID.removeValue(forKey: plugin.descriptor.id)
         }
 
-        let isNewTrack = activePluginID != plugin.descriptor.id || activeTrack?.isSameTrack(as: track) != true
-        activePluginID = plugin.descriptor.id
-        activeSnapshot = snapshot
-
-        if isNewTrack {
-            activeTrack = track
-            activeDocument = nil
-            lastDisplayedLyric = nil
-            startLyricsResolution(for: track, plugin: plugin)
-        }
-
-        refreshDisplayAndSchedule(now: now)
+        reconcileActiveSession(preferringPluginID: plugin.descriptor.id, now: now)
     }
 
     public var playbackControlPlugin: (any MusicSourcePlugin)? {
@@ -123,6 +121,69 @@ public final class LyricsSyncEngine {
     }
 
     // MARK: - Private Resolution & Scheduling
+
+    private func freezeSnapshot(_ snapshot: PlaybackSnapshot, at now: Date) -> PlaybackSnapshot {
+        PlaybackSnapshot(
+            bundleIdentifier: snapshot.bundleIdentifier,
+            pid: snapshot.pid,
+            active: snapshot.active,
+            track: snapshot.track,
+            isPlaying: false,
+            playbackRate: 0,
+            anchorElapsed: snapshot.elapsedTime(at: now, offsetMs: 0),
+            anchorTimestamp: now
+        )
+    }
+
+    private func reconcileActiveSession(preferringPluginID: String?, now: Date) {
+        let orderedPlugins = preferences.orderedPlugins(from: registry)
+        let eligible: [(plugin: any MusicSourcePlugin, snapshot: PlaybackSnapshot)] = orderedPlugins.compactMap { plugin in
+            let id = plugin.descriptor.id
+            guard preferences.isPlayerEnabled(id),
+                  runningPlayerBundleIDs.contains(plugin.descriptor.bundleIdentifier),
+                  let snapshot = snapshotsByPluginID[id],
+                  snapshot.active,
+                  let track = snapshot.track,
+                  !track.title.isEmpty else {
+                return nil
+            }
+            return (plugin, snapshot)
+        }
+
+        let winner: (plugin: any MusicSourcePlugin, snapshot: PlaybackSnapshot)?
+        if let highestPlaying = eligible.first(where: { $0.snapshot.isPlaying }) {
+            // Single playing source always wins; multiple playing sources follow `playerPriorityOrder`.
+            winner = highestPlaying
+        } else if let currentID = activePluginID,
+                  let kept = eligible.first(where: { $0.plugin.descriptor.id == currentID }) {
+            winner = kept
+        } else if let preferredID = preferringPluginID,
+                  let preferred = eligible.first(where: { $0.plugin.descriptor.id == preferredID }) {
+            winner = preferred
+        } else {
+            winner = eligible.first
+        }
+
+        guard let winner, let track = winner.snapshot.track else {
+            clearActiveSession()
+            refreshDisplayAndSchedule(now: now)
+            return
+        }
+
+        let plugin = winner.plugin
+        let isNewTrack = activePluginID != plugin.descriptor.id || activeTrack?.isSameTrack(as: track) != true
+        activePluginID = plugin.descriptor.id
+        activeSnapshot = winner.snapshot
+
+        if isNewTrack {
+            activeTrack = track
+            activeDocument = nil
+            lastDisplayedLyric = nil
+            startLyricsResolution(for: track, plugin: plugin)
+        }
+
+        refreshDisplayAndSchedule(now: now)
+    }
 
     private func clearActiveSession() {
         fetchTask?.cancel()

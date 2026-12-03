@@ -4,11 +4,13 @@ public struct PlayerDescriptor: Equatable, Hashable, Sendable, Identifiable {
     public let id: String
     public let bundleIdentifier: String
     public let displayName: String
+    public let iconAssetName: String?
 
-    public init(id: String, bundleIdentifier: String, displayName: String) {
+    public init(id: String, bundleIdentifier: String, displayName: String, iconAssetName: String? = nil) {
         self.id = id
         self.bundleIdentifier = bundleIdentifier
         self.displayName = displayName
+        self.iconAssetName = iconAssetName
     }
 }
 
@@ -63,7 +65,7 @@ public struct PluginRegistry: Sendable {
     private let byID: [String: any MusicSourcePlugin]
     private let byBundleID: [String: any MusicSourcePlugin]
 
-    public init(plugins: [any MusicSourcePlugin] = [NetEaseMusicPlugin()]) {
+    public init(plugins: [any MusicSourcePlugin] = [NetEaseMusicPlugin(), AppleMusicPlugin()]) {
         self.plugins = plugins
         var idMap: [String: any MusicSourcePlugin] = [:]
         var bundleMap: [String: any MusicSourcePlugin] = [:]

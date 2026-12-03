@@ -35,6 +35,14 @@ public actor LyricsLRUCache {
         accessOrder.append(key)
     }
 
+    public func removeAll(withPrefix prefix: String) {
+        let keysToRemove = storage.keys.filter { $0.hasPrefix(prefix) }
+        for key in keysToRemove {
+            storage.removeValue(forKey: key)
+        }
+        accessOrder.removeAll { $0.hasPrefix(prefix) }
+    }
+
     public var count: Int {
         storage.count
     }

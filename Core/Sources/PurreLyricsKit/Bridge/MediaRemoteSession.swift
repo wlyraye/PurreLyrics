@@ -15,7 +15,7 @@ public actor MediaRemoteSession: MediaTransportControlling {
     }
 
     private let config: Configuration
-    private var enabledBundleIdentifiers: Set<String> = []
+    private var enabledBundleIdentifiers: [String] = []
     private var isStopped = false
     private var currentProcess: Process?
     private var stdinHandle: FileHandle?
@@ -61,17 +61,18 @@ public actor MediaRemoteSession: MediaTransportControlling {
         sendCommand("\(verb) \(bundleIdentifier)\n")
     }
 
-    public func setEnabledBundleIdentifiers(_ identifiers: Set<String>) {
-        guard identifiers != enabledBundleIdentifiers else { return }
-        enabledBundleIdentifiers = identifiers
+    public func setEnabledBundleIdentifiers(_ identifiers: [String]) {
+        var seen: Set<String> = []
+        let normalized = identifiers.filter {
+            !$0.isEmpty && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil && seen.insert($0).inserted
+        }
+        guard normalized != enabledBundleIdentifiers else { return }
+        enabledBundleIdentifiers = normalized
         sendWatchCommand()
     }
 
     private func sendWatchCommand() {
-        let bundles = enabledBundleIdentifiers.filter {
-            !$0.isEmpty && $0.rangeOfCharacter(from: .whitespacesAndNewlines) == nil
-        }
-        sendCommand("watch \(bundles.sorted().joined(separator: " "))\n")
+        sendCommand("watch \(enabledBundleIdentifiers.joined(separator: " "))\n")
     }
 
     public func requestRefresh() async {
@@ -216,6 +217,8 @@ public actor MediaRemoteSession: MediaTransportControlling {
         let duration: Double?
         let elapsedTime: Double?
         let timestamp: Double?
+        let externalTrackID: String?
+        let playingBundles: [String]?
     }
 
     nonisolated static func decodeSnapshot(from line: String, receivedAt: Date = Date()) -> PlaybackSnapshot? {
@@ -235,7 +238,8 @@ public actor MediaRemoteSession: MediaTransportControlling {
                 title: title,
                 artist: wire.artist ?? "",
                 album: wire.album ?? "",
-                duration: wire.duration
+                duration: wire.duration,
+                externalTrackID: wire.externalTrackID
             )
         } else {
             track = nil
@@ -249,7 +253,8 @@ public actor MediaRemoteSession: MediaTransportControlling {
             isPlaying: isPlaying,
             playbackRate: rate,
             anchorElapsed: wire.elapsedTime ?? 0,
-            anchorTimestamp: anchorDate
+            anchorTimestamp: anchorDate,
+            playingBundleIdentifiers: wire.playingBundles.map { Set($0) }
         )
     }
 }

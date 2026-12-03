@@ -7,12 +7,14 @@ import PurreLyricsKit
 @Observable
 final class LyricsCoordinator {
     let preferences: UserPreferences
+    let appleMusicAuth: AppleMusicAuthController
     let registry: PluginRegistry
     let engine: LyricsSyncEngine
     let statusBar = StatusBarHost()
 
     var onOpenSettings: ((String?) -> Void)?
 
+    @ObservationIgnored private let appleMusicSignIn = AppleMusicSignInWindowController()
     @ObservationIgnored private var session: MediaRemoteSession?
     @ObservationIgnored private var streamTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
@@ -20,20 +22,31 @@ final class LyricsCoordinator {
 
     init(
         preferences: UserPreferences = UserPreferences(),
-        registry: PluginRegistry = PluginRegistry()
+        appleMusicAuth: AppleMusicAuthController = AppleMusicAuthController(),
+        registry: PluginRegistry? = nil
     ) {
         self.preferences = preferences
-        self.registry = registry
-        self.engine = LyricsSyncEngine(registry: registry, preferences: preferences)
+        self.appleMusicAuth = appleMusicAuth
+        let resolvedRegistry = registry ?? PluginRegistry(plugins: [
+            NetEaseMusicPlugin(),
+            AppleMusicPlugin(credentials: appleMusicAuth.credentials),
+        ])
+        self.registry = resolvedRegistry
+        self.engine = LyricsSyncEngine(registry: resolvedRegistry, preferences: preferences)
 
         preferences.onChange = { [weak self] in
             guard let self else { return }
             if let session = self.session {
-                let bundles = self.enabledPlayerBundleIDs
+                let bundles = self.orderedEnabledPlayerBundleIDs
                 Task { await session.setEnabledBundleIdentifiers(bundles) }
             }
             self.engine.preferencesDidChange()
             self.syncStatusBar()
+        }
+
+        appleMusicAuth.onAuthStateChanged = { [weak self] in
+            guard let self else { return }
+            self.engine.invalidateLyricsCache(forPlayerID: AppleMusicPlugin.playerID, retryIfActive: true)
         }
 
         statusBar.onTogglePlayPause = { [weak self] in
@@ -50,6 +63,9 @@ final class LyricsCoordinator {
         }
         statusBar.currentTrackSummaryProvider = { [weak self] in
             self?.engine.currentTrackSummary
+        }
+        statusBar.currentPlayerIconAssetNameProvider = { [weak self] in
+            self?.engine.playbackControlPlugin?.descriptor.iconAssetName
         }
         statusBar.isPlayingProvider = { [weak self] in
             self?.engine.isPlaying ?? false
@@ -95,7 +111,21 @@ final class LyricsCoordinator {
         return true
     }
 
+    func presentAppleMusicSignIn() {
+        appleMusicSignIn.present { [weak self] token, storefront in
+            guard let self else { return }
+            self.appleMusicAuth.saveSignedInToken(token, storefront: storefront)
+        }
+    }
+
+    func signOutAppleMusic() {
+        appleMusicSignIn.dismiss()
+        appleMusicAuth.signOut()
+        engine.invalidateLyricsCache(forPlayerID: AppleMusicPlugin.playerID, retryIfActive: false)
+    }
+
     func shutdown() async {
+        appleMusicSignIn.dismiss()
         for task in streamTasks {
             task.cancel()
         }
@@ -153,8 +183,11 @@ final class LyricsCoordinator {
         workspaceObservers = [launchToken, termToken]
     }
 
-    private var enabledPlayerBundleIDs: Set<String> {
-        Set(registry.plugins.map(\.descriptor).filter { preferences.isPlayerEnabled($0.id) }.map(\.bundleIdentifier))
+    private var orderedEnabledPlayerBundleIDs: [String] {
+        preferences.orderedPlugins(from: registry)
+            .map(\.descriptor)
+            .filter { preferences.isPlayerEnabled($0.id) }
+            .map(\.bundleIdentifier)
     }
 
     private func startPlaybackStreams() {
@@ -172,7 +205,7 @@ final class LyricsCoordinator {
         self.session = mediaSession
 
         let mainStreamTask = Task { @MainActor [weak self] in
-            guard let bundles = self?.enabledPlayerBundleIDs else { return }
+            guard let bundles = self?.orderedEnabledPlayerBundleIDs else { return }
             await mediaSession.setEnabledBundleIdentifiers(bundles)
             let stream = await mediaSession.start()
             for await snapshot in stream {
@@ -203,6 +236,7 @@ final class LyricsCoordinator {
             _ = engine.isPlaying
             _ = preferences.maxBarWidth
             _ = preferences.fontSize
+            _ = preferences.menuBarIconStyle
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -216,7 +250,8 @@ final class LyricsCoordinator {
         statusBar.apply(
             state: engine.displayState,
             maxBarWidth: preferences.maxBarWidth,
-            fontSize: preferences.fontSize
+            fontSize: preferences.fontSize,
+            iconStyle: preferences.menuBarIconStyle
         )
     }
 }

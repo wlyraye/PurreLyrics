@@ -13,8 +13,10 @@ final class MenuTrackTitleView: NSView {
     private static let iconSize: CGFloat = 15
     private static let iconTextGap: CGFloat = 8
     private static let trailingInset: CGFloat = 14
-    private static let fadeEdgeWidth: CGFloat = 8
+    private static let leftFadeWidth: CGFloat = 6
+    private static let rightFadeWidth: CGFloat = 10
     private static let scrollAnimationKey = "purrelyrics.menuTitleMarquee"
+    private static let maskAnimationKey = "purrelyrics.menuMaskFade"
 
     private let iconView = NSImageView()
     private let clipLayer = CALayer()
@@ -22,12 +24,13 @@ final class MenuTrackTitleView: NSView {
     private let fadeMaskLayer = CAGradientLayer()
 
     private var titleText: String = ""
+    private var currentIconAssetName: String?
     private var measuredTextWidth: CGFloat = 0
 
-    init(title: String) {
+    init(title: String, iconAssetName: String? = nil) {
         super.init(frame: NSRect(x: 0, y: 0, width: Self.menuWidth, height: Self.rowHeight))
         setupViews()
-        update(title: title)
+        update(title: title, iconAssetName: iconAssetName)
     }
 
     @available(*, unavailable)
@@ -39,6 +42,7 @@ final class MenuTrackTitleView: NSView {
         super.viewDidMoveToWindow()
         if window == nil {
             textLayer.removeAnimation(forKey: Self.scrollAnimationKey)
+            fadeMaskLayer.removeAnimation(forKey: Self.maskAnimationKey)
         } else {
             updateScaleAndAppearance()
             layoutTextAndAnimation(restart: true)
@@ -60,7 +64,12 @@ final class MenuTrackTitleView: NSView {
         layoutTextAndAnimation(restart: false)
     }
 
-    func update(title: String) {
+    func update(title: String, iconAssetName: String? = nil) {
+        if iconAssetName != currentIconAssetName || iconView.image == nil {
+            currentIconAssetName = iconAssetName
+            applyPlayerIcon(assetName: iconAssetName)
+        }
+
         guard title != titleText else { return }
         titleText = title
 
@@ -81,13 +90,24 @@ final class MenuTrackTitleView: NSView {
 
     // MARK: - Private Setup & Animation
 
+    private func applyPlayerIcon(assetName: String?) {
+        if let assetName, let custom = NSImage(named: assetName) {
+            let copy = custom.copy() as? NSImage ?? custom
+            copy.isTemplate = true
+            copy.size = NSSize(width: Self.iconSize, height: Self.iconSize)
+            iconView.image = copy
+        } else {
+            let symbolConfig = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .medium)
+            iconView.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: nil)?
+                .withSymbolConfiguration(symbolConfig)
+        }
+    }
+
     private func setupViews() {
         wantsLayer = true
         autoresizingMask = [.width]
 
-        let symbolConfig = NSImage.SymbolConfiguration(pointSize: 12.5, weight: .medium)
-        iconView.image = NSImage(systemSymbolName: "music.note", accessibilityDescription: nil)?
-            .withSymbolConfiguration(symbolConfig)
+        applyPlayerIcon(assetName: nil)
         iconView.contentTintColor = .secondaryLabelColor
         iconView.imageScaling = .scaleProportionallyDown
         iconView.frame = NSRect(
@@ -110,7 +130,7 @@ final class MenuTrackTitleView: NSView {
         fadeMaskLayer.startPoint = CGPoint(x: 0, y: 0.5)
         fadeMaskLayer.endPoint = CGPoint(x: 1, y: 0.5)
         fadeMaskLayer.colors = [
-            NSColor.clear.cgColor,
+            NSColor.black.cgColor,
             NSColor.black.cgColor,
             NSColor.black.cgColor,
             NSColor.clear.cgColor,
@@ -139,15 +159,23 @@ final class MenuTrackTitleView: NSView {
 
         let overflows = measuredTextWidth > viewportWidth + 0.5
 
+        let solidBlack = NSColor.black.cgColor
+        let clearColor = NSColor.clear.cgColor
+        let rightOnlyFade: [CGColor] = [solidBlack, solidBlack, solidBlack, clearColor]
+        let bothEdgesFade: [CGColor] = [clearColor, solidBlack, solidBlack, clearColor]
+        let leftOnlyFade: [CGColor] = [clearColor, solidBlack, solidBlack, solidBlack]
+
         CATransaction.begin()
         CATransaction.setDisableActions(true)
         clipLayer.frame = CGRect(x: viewportX, y: 0, width: viewportWidth, height: bounds.height)
         if overflows {
             fadeMaskLayer.frame = clipLayer.bounds
-            let edgeFrac = Double(min(0.18, Self.fadeEdgeWidth / viewportWidth))
-            fadeMaskLayer.locations = [0.0, NSNumber(value: edgeFrac), NSNumber(value: 1.0 - edgeFrac), 1.0]
+            let leftFrac = Double(min(0.12, Self.leftFadeWidth / viewportWidth))
+            let rightFrac = Double(min(0.18, Self.rightFadeWidth / viewportWidth))
+            fadeMaskLayer.locations = [0.0, NSNumber(value: leftFrac), NSNumber(value: 1.0 - rightFrac), 1.0]
+            fadeMaskLayer.colors = rightOnlyFade
             clipLayer.mask = fadeMaskLayer
-            textLayer.frame = CGRect(x: 2, y: yOrigin, width: measuredTextWidth + 4, height: lineHeight)
+            textLayer.frame = CGRect(x: 0, y: yOrigin, width: measuredTextWidth + 4, height: lineHeight)
         } else {
             clipLayer.mask = nil
             textLayer.frame = CGRect(x: 0, y: yOrigin, width: measuredTextWidth + 2, height: lineHeight)
@@ -156,12 +184,13 @@ final class MenuTrackTitleView: NSView {
 
         guard restart else { return }
         textLayer.removeAnimation(forKey: Self.scrollAnimationKey)
+        fadeMaskLayer.removeAnimation(forKey: Self.maskAnimationKey)
 
         guard overflows, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
 
-        // Pause generously before EVERY scroll round, glide slowly to the end, hold briefly,
-        // fade-reset smoothly to origin, then start the next round's pre-scroll delay.
-        let travel = measuredTextWidth - viewportWidth + 6
+        // Pause generously before EVERY scroll round with a 100% crisp left edge, glide slowly to the end,
+        // hold with a crisp right edge, fade-reset smoothly to origin, then begin the next round's delay.
+        let travel = measuredTextWidth - viewportWidth + 2
         let preDelay: TimeInterval = 2.6
         let scrollDuration: TimeInterval = max(2.6, Double(travel) / 18.0)
         let endHold: TimeInterval = 1.6
@@ -170,7 +199,9 @@ final class MenuTrackTitleView: NSView {
         let totalDuration = preDelay + scrollDuration + endHold + fadeOut + fadeIn
 
         let tStartScroll = preDelay / totalDuration
+        let tScrollRamp = min(tStartScroll + 0.03, (preDelay + scrollDuration * 0.5) / totalDuration)
         let tEndScroll = (preDelay + scrollDuration) / totalDuration
+        let tEndRamp = max(tScrollRamp, tEndScroll - 0.025)
         let tFadeOutEnd = (preDelay + scrollDuration + endHold + fadeOut) / totalDuration
         let tReset = min(0.999, tFadeOutEnd + 0.001)
 
@@ -208,6 +239,33 @@ final class MenuTrackTitleView: NSView {
         group.repeatCount = .infinity
         group.isRemovedOnCompletion = false
         textLayer.add(group, forKey: Self.scrollAnimationKey)
+
+        // Keep the leading edge completely sharp while paused at origin; fade it gently only during scroll.
+        let maskColors = CAKeyframeAnimation(keyPath: "colors")
+        maskColors.values = [
+            rightOnlyFade,
+            rightOnlyFade,
+            bothEdgesFade,
+            bothEdgesFade,
+            leftOnlyFade,
+            leftOnlyFade,
+            rightOnlyFade,
+            rightOnlyFade,
+        ]
+        maskColors.keyTimes = [
+            0.0,
+            NSNumber(value: tStartScroll),
+            NSNumber(value: tScrollRamp),
+            NSNumber(value: tEndRamp),
+            NSNumber(value: tEndScroll),
+            NSNumber(value: tFadeOutEnd),
+            NSNumber(value: tReset),
+            1.0,
+        ]
+        maskColors.duration = totalDuration
+        maskColors.repeatCount = .infinity
+        maskColors.isRemovedOnCompletion = false
+        fadeMaskLayer.add(maskColors, forKey: Self.maskAnimationKey)
     }
 
     private static var titleFont: NSFont {
