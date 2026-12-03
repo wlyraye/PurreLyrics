@@ -190,7 +190,7 @@ public final class LyricsSyncEngine {
 
         currentTrackSummary = track.displaySummary
         isPlaying = snapshot.isPlaying
-        let elapsed = snapshot.elapsedTime(at: now, offsetMs: preferences.lyricsOffsetMs)
+        let elapsed = snapshot.elapsedTime(at: now, offsetMs: preferences.effectiveLyricsOffsetMs)
 
         let resolvedText: String
         let resolvedDuration: TimeInterval

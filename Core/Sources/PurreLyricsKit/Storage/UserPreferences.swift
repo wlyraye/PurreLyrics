@@ -85,6 +85,13 @@ public final class UserPreferences {
     public static let maxAllowedWidth: Double = 340
     public static let defaultBarWidth: Double = 180
     public static let defaultFontSize: Double = 13
+    /// Built-in default lead compensation (+200 ms) so UI `0 ms` matches live audio output.
+    public static let baseSyncLeadMs: Int = 200
+
+    /// Effective offset applied to playback extrapolation (`baseSyncLeadMs + user offset`).
+    public var effectiveLyricsOffsetMs: Int {
+        Self.baseSyncLeadMs + lyricsOffsetMs
+    }
 
     private let defaults: UserDefaults
     public var onChange: (() -> Void)?

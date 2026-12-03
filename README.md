@@ -4,10 +4,10 @@ A lightweight, native **macOS 26** menu bar lyrics utility inspired by *Purrely*
 
 ## Highlights
 
-- **Pure Menu Bar Lyrics**: Adaptive compact width with smooth GPU-driven horizontal marquee scrolling when a line exceeds your configured maximum width.
-- **Intuitive Gestures**:
-  - **Double-click** the lyric to pause or resume playback.
-  - **Right-click** the lyric or monochrome Purrely template icon to open **Settings…** or quit.
+- **Pure Menu Bar Lyrics**: Fixed configurable width with smooth GPU-driven horizontal marquee scrolling when a line exceeds your configured width.
+- **Intuitive Gestures & Dropdown Controls**:
+  - **Double-click** the lyric to pause or resume playback strictly on the currently displayed music player (without affecting browser videos).
+  - **Right-click** the lyric or monochrome Purrely template icon for a fixed-width dropdown with scrolling track title, **Previous / Play-Pause / Next** controls, **Settings**, and **Quit**.
 - **Configurable Pause & Quit Behavior**:
   - Choose between collapsing immediately to the monochrome Purrely icon on pause or keeping the last lyric visible until your music player quits.
   - Exiting all enabled music apps always collapses cleanly back to the Purrely icon in the menu bar.

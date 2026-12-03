@@ -88,12 +88,11 @@ struct DisplaySettingsView: View {
                             step: 200
                         )
                         .labelsHidden()
-                        if preferences.lyricsOffsetMs != 0 {
-                            Button("Reset") {
-                                preferences.lyricsOffsetMs = 0
-                            }
-                            .controlSize(.small)
+                        Button("Reset") {
+                            preferences.lyricsOffsetMs = 0
                         }
+                        .controlSize(.small)
+                        .disabled(preferences.lyricsOffsetMs == 0)
                     }
                 }
             }

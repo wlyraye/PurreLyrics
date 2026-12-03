@@ -180,6 +180,19 @@ struct LyricsSyncEngineTests {
         let extrapolated = snap?.elapsedTime(at: twoSecondsLater, offsetMs: 200) ?? 0
         #expect(abs(extrapolated - 12.7) < 0.001)
     }
+
+    @Test("Applies built-in +200ms baseline sync lead while keeping UI default at 0ms")
+    func baselineSyncLeadOffset() {
+        let prefs = makeIsolatedPreferences(suiteName: "PurreLyricsTests.BaselineOffset")
+        #expect(prefs.lyricsOffsetMs == 0)
+        #expect(prefs.effectiveLyricsOffsetMs == 200)
+
+        prefs.lyricsOffsetMs = -200
+        #expect(prefs.effectiveLyricsOffsetMs == 0)
+
+        prefs.lyricsOffsetMs = 400
+        #expect(prefs.effectiveLyricsOffsetMs == 600)
+    }
 }
 
 private struct StubMusicPlugin: MusicSourcePlugin {

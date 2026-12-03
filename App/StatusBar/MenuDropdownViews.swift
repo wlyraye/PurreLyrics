@@ -159,14 +159,14 @@ final class MenuTrackTitleView: NSView {
 
         guard overflows, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else { return }
 
-        // Pause cleanly before EVERY scroll round, glide smoothly to the end, hold briefly,
+        // Pause generously before EVERY scroll round, glide slowly to the end, hold briefly,
         // fade-reset smoothly to origin, then start the next round's pre-scroll delay.
         let travel = measuredTextWidth - viewportWidth + 6
-        let preDelay: TimeInterval = 1.6
-        let scrollDuration: TimeInterval = max(1.8, Double(travel) / 30.0)
-        let endHold: TimeInterval = 1.0
-        let fadeOut: TimeInterval = 0.25
-        let fadeIn: TimeInterval = 0.25
+        let preDelay: TimeInterval = 2.6
+        let scrollDuration: TimeInterval = max(2.6, Double(travel) / 18.0)
+        let endHold: TimeInterval = 1.6
+        let fadeOut: TimeInterval = 0.30
+        let fadeIn: TimeInterval = 0.30
         let totalDuration = preDelay + scrollDuration + endHold + fadeOut + fadeIn
 
         let tStartScroll = preDelay / totalDuration

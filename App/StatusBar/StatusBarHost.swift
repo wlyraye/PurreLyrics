@@ -19,6 +19,7 @@ final class StatusBarHost: NSObject {
     private var statusItem: NSStatusItem?
     private var iconImageView: NSImageView?
     private var lyricView: MarqueeLyricView?
+    private var gestureOverlay: StatusBarGestureOverlayView?
 
     private weak var openTrackTitleView: MenuTrackTitleView?
     private weak var openTransportView: MenuTransportControlsView?
@@ -34,9 +35,6 @@ final class StatusBarHost: NSObject {
             button.setAccessibilityIdentifier(Self.accessibilityIdentifier)
             button.setAccessibilityLabel("PurreLyrics")
             (button.cell as? NSButtonCell)?.highlightsBy = []
-            button.target = self
-            button.action = #selector(handleStatusButtonEvent(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
 
             let iv = NSImageView()
             if let customIcon = NSImage(named: "MenuBarIcon") {
@@ -57,6 +55,19 @@ final class StatusBarHost: NSObject {
             lv.setAccessibilityElement(false)
             button.addSubview(lv)
 
+            // Intercepts normal clicks before NSStatusBarButton can animate its macOS 26 highlight pill,
+            // while yielding ⌘-drags directly back to NSStatusBarButton for native menu bar reordering.
+            let overlay = StatusBarGestureOverlayView(frame: button.bounds)
+            overlay.autoresizingMask = [.width, .height]
+            overlay.setAccessibilityElement(false)
+            overlay.onLeftDoubleClick = { [weak self] in
+                _ = self?.onTogglePlayPause?()
+            }
+            overlay.onRightClick = { [weak self] in
+                self?.showContextMenu()
+            }
+            button.addSubview(overlay)
+
             NSLayoutConstraint.activate([
                 iv.centerXAnchor.constraint(equalTo: button.centerXAnchor),
                 iv.centerYAnchor.constraint(equalTo: button.centerYAnchor),
@@ -66,6 +77,7 @@ final class StatusBarHost: NSObject {
 
             iconImageView = iv
             lyricView = lv
+            gestureOverlay = overlay
         }
 
         statusItem = item
@@ -81,6 +93,7 @@ final class StatusBarHost: NSObject {
             iconImageView?.isHidden = false
             if statusItem.length != NSStatusItem.squareLength {
                 statusItem.length = NSStatusItem.squareLength
+                gestureOverlay?.frame = button.bounds
             }
             button.toolTip = "PurreLyrics"
 
@@ -93,6 +106,7 @@ final class StatusBarHost: NSObject {
             if abs(statusItem.length - fixedWidth) > 0.5 {
                 statusItem.length = fixedWidth
                 lyricView.frame = button.bounds
+                gestureOverlay?.frame = button.bounds
             }
 
             lyricView.configure(
@@ -115,23 +129,7 @@ final class StatusBarHost: NSObject {
         openTransportView?.update(isPlaying: isPlayingProvider())
     }
 
-    // MARK: - Mouse Gesture Dispatch
-
-    @objc private func handleStatusButtonEvent(_ sender: Any?) {
-        guard let event = NSApp.currentEvent else { return }
-
-        let isRightClick = event.type == .rightMouseUp
-            || (event.type == .leftMouseUp && event.modifierFlags.contains(.control))
-
-        if isRightClick {
-            showContextMenu()
-            return
-        }
-
-        if event.type == .leftMouseUp, event.clickCount == 2 {
-            _ = onTogglePlayPause?()
-        }
-    }
+    // MARK: - Dropdown Menu
 
     private func showContextMenu() {
         guard let statusItem, let button = statusItem.button else { return }
@@ -199,5 +197,44 @@ final class StatusBarHost: NSObject {
 
     @objc private func handleQuit() {
         NSApp.terminate(nil)
+    }
+}
+
+/// Transparent overlay inside `NSStatusBarButton` that absorbs left/right mouse clicks directly
+/// so macOS 26 never draws its click highlight pill animation, while passing ⌘-drags through.
+@MainActor
+private final class StatusBarGestureOverlayView: NSView {
+    var onLeftDoubleClick: (() -> Void)?
+    var onRightClick: (() -> Void)?
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        let commandHeld = NSEvent.modifierFlags.contains(.command)
+            || (NSApp.currentEvent?.modifierFlags.contains(.command) ?? false)
+        if commandHeld {
+            return nil
+        }
+        return super.hitTest(point)
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        if event.modifierFlags.contains(.control) {
+            onRightClick?()
+        }
+        // Intentionally do not forward to super so NSStatusBarButton never enters highlighted state.
+    }
+
+    override func mouseUp(with event: NSEvent) {
+        guard !event.modifierFlags.contains(.control) else { return }
+        if event.clickCount == 2 {
+            onLeftDoubleClick?()
+        }
+    }
+
+    override func rightMouseDown(with event: NSEvent) {
+        // Handled on mouseUp to avoid premature highlight flash.
+    }
+
+    override func rightMouseUp(with event: NSEvent) {
+        onRightClick?()
     }
 }
