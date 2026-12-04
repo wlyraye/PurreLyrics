@@ -28,7 +28,6 @@
     </td>
     <td>
       <strong>网易云音乐</strong><br />
-      开箱即用。在网易云音乐设置中关闭它自带的菜单栏歌词，避免出现两份歌词。
     </td>
   </tr>
   <tr>
@@ -37,7 +36,6 @@
     </td>
     <td>
       <strong>Apple Music</strong><br />
-      首次使用时在 <em>设置 → 来源</em> 中「登录」，即可在菜单栏实时展示官方同步歌词。
     </td>
   </tr>
   <tr>
@@ -46,7 +44,6 @@
     </td>
     <td>
       <strong>Spotify</strong><br />
-      首次使用时在 <em>设置 → 来源</em> 中「登录」，即可在菜单栏实时展示 Spotify 官方同步歌词（官方无词曲目自动回退显示歌名与歌手）。
     </td>
   </tr>
 </table>
