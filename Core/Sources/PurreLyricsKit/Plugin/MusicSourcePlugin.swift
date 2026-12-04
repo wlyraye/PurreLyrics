@@ -65,7 +65,7 @@ public struct PluginRegistry: Sendable {
     private let byID: [String: any MusicSourcePlugin]
     private let byBundleID: [String: any MusicSourcePlugin]
 
-    public init(plugins: [any MusicSourcePlugin] = [NetEaseMusicPlugin(), AppleMusicPlugin()]) {
+    public init(plugins: [any MusicSourcePlugin] = [NetEaseMusicPlugin(), AppleMusicPlugin(), SpotifyPlugin()]) {
         self.plugins = plugins
         var idMap: [String: any MusicSourcePlugin] = [:]
         var bundleMap: [String: any MusicSourcePlugin] = [:]
@@ -84,4 +84,19 @@ public struct PluginRegistry: Sendable {
     public func plugin(forBundleIdentifier bundleID: String) -> (any MusicSourcePlugin)? {
         byBundleID[bundleID]
     }
+}
+
+/// Shared zero-disk, cookie-free HTTP session and Safari User-Agent used by official music source plugins.
+enum EphemeralHTTP {
+    static let safariUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
+
+    static let sharedSession: URLSession = {
+        let config = URLSessionConfiguration.ephemeral
+        config.timeoutIntervalForRequest = 8
+        config.timeoutIntervalForResource = 12
+        config.httpCookieAcceptPolicy = .never
+        config.httpShouldSetCookies = false
+        config.urlCache = nil
+        return URLSession(configuration: config)
+    }()
 }

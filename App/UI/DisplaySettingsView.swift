@@ -68,18 +68,16 @@ struct DisplaySettingsView: View {
                     .fixedSize()
                 }
 
-                if preferences.pausedDisplayMode == .collapseToIcon {
-                    Divider()
-                        .opacity(0.45)
+                Divider()
+                    .opacity(0.45)
 
-                    SettingRow(
-                        symbol: "sparkles",
-                        tint: .purple,
-                        title: "Menu bar icon",
-                        subtitle: "Icon shown when paused or idle."
-                    ) {
-                        MenuBarIconPicker(selection: $preferences.menuBarIconStyle)
-                    }
+                SettingRow(
+                    symbol: "sparkles",
+                    tint: .purple,
+                    title: "Menu bar icon",
+                    subtitle: "Icon shown when paused or idle."
+                ) {
+                    MenuBarIconPicker(selection: $preferences.menuBarIconStyle)
                 }
 
                 Divider()
@@ -176,19 +174,27 @@ private struct MenuBarIconPicker: View {
         case .purrelyHead: "Purrel Head"
         case .netEase: "NetEase Music"
         case .appleMusic: "Apple Music"
+        case .spotify: "Spotify"
         }
     }
 
+    @MainActor private static var iconCache: [MenuBarIconStyle: NSImage] = [:]
+
+    @MainActor
     private static func templateIcon(for style: MenuBarIconStyle, size: CGFloat) -> NSImage {
+        if let cached = iconCache[style] {
+            return cached
+        }
+        let image: NSImage
         if let base = NSImage(named: style.assetName),
            let copy = base.copy() as? NSImage {
-            copy.isTemplate = true
-            copy.size = NSSize(width: size, height: size)
-            return copy
+            image = copy
+        } else {
+            image = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil) ?? NSImage()
         }
-        let fallback = NSImage(systemSymbolName: "sparkles", accessibilityDescription: nil) ?? NSImage()
-        fallback.isTemplate = true
-        fallback.size = NSSize(width: size, height: size)
-        return fallback
+        image.isTemplate = true
+        image.size = NSSize(width: size, height: size)
+        iconCache[style] = image
+        return image
     }
 }

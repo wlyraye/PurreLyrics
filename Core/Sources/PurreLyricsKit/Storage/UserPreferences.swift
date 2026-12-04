@@ -74,6 +74,7 @@ public enum MenuBarIconStyle: String, CaseIterable, Identifiable, Sendable {
     case purrelyHead = "purrely_head"
     case netEase = "netease"
     case appleMusic = "apple_music"
+    case spotify = "spotify"
 
     public var id: Self { self }
 
@@ -83,6 +84,7 @@ public enum MenuBarIconStyle: String, CaseIterable, Identifiable, Sendable {
         case .purrelyHead: "MenuBarIconPurrely"
         case .netEase: "PlayerIconNetEase"
         case .appleMusic: "PlayerIconAppleMusic"
+        case .spotify: "PlayerIconSpotify"
         }
     }
 }
@@ -216,13 +218,13 @@ public final class UserPreferences {
         if let savedPlayers = defaults.stringArray(forKey: Keys.enabledPlayerIDs) {
             self.enabledPlayerIDs = Set(savedPlayers)
         } else {
-            self.enabledPlayerIDs = [NetEaseMusicPlugin.playerID, AppleMusicPlugin.playerID]
+            self.enabledPlayerIDs = [NetEaseMusicPlugin.playerID, AppleMusicPlugin.playerID, SpotifyPlugin.playerID]
         }
 
         if let savedOrder = defaults.stringArray(forKey: Keys.playerPriorityOrder), !savedOrder.isEmpty {
             self.playerPriorityOrder = savedOrder
         } else {
-            self.playerPriorityOrder = [NetEaseMusicPlugin.playerID, AppleMusicPlugin.playerID]
+            self.playerPriorityOrder = [NetEaseMusicPlugin.playerID, AppleMusicPlugin.playerID, SpotifyPlugin.playerID]
         }
 
         self.selectedSettingsTab = defaults.string(forKey: Keys.selectedSettingsTab) ?? "display"

@@ -8,6 +8,7 @@ import PurreLyricsKit
 final class LyricsCoordinator {
     let preferences: UserPreferences
     let appleMusicAuth: AppleMusicAuthController
+    let spotifyAuth: SpotifyAuthController
     let registry: PluginRegistry
     let engine: LyricsSyncEngine
     let statusBar = StatusBarHost()
@@ -15,7 +16,10 @@ final class LyricsCoordinator {
     var onOpenSettings: ((String?) -> Void)?
 
     @ObservationIgnored private let appleMusicSignIn = AppleMusicSignInWindowController()
+    @ObservationIgnored private let spotifySignIn = SpotifySignInWindowController()
+    @ObservationIgnored private let spotifyTrackIDCache = SpotifyTrackIDCache()
     @ObservationIgnored private var session: MediaRemoteSession?
+    @ObservationIgnored private var lastSentEnabledBundles: [String] = []
     @ObservationIgnored private var streamTasks: [Task<Void, Never>] = []
     @ObservationIgnored private var workspaceObservers: [NSObjectProtocol] = []
     @ObservationIgnored private var isStarted = false
@@ -23,30 +27,49 @@ final class LyricsCoordinator {
     init(
         preferences: UserPreferences = UserPreferences(),
         appleMusicAuth: AppleMusicAuthController = AppleMusicAuthController(),
+        spotifyAuth: SpotifyAuthController = SpotifyAuthController(),
         registry: PluginRegistry? = nil
     ) {
         self.preferences = preferences
         self.appleMusicAuth = appleMusicAuth
+        self.spotifyAuth = spotifyAuth
         let resolvedRegistry = registry ?? PluginRegistry(plugins: [
             NetEaseMusicPlugin(),
             AppleMusicPlugin(credentials: appleMusicAuth.credentials),
+            SpotifyPlugin(
+                credentials: spotifyAuth.credentials,
+                trackIDCache: spotifyTrackIDCache,
+                sessionRefresher: SpotifyHeadlessSessionRefresher()
+            ),
         ])
         self.registry = resolvedRegistry
         self.engine = LyricsSyncEngine(registry: resolvedRegistry, preferences: preferences)
 
         preferences.onChange = { [weak self] in
             guard let self else { return }
-            if let session = self.session {
-                let bundles = self.orderedEnabledPlayerBundleIDs
+            let bundles = self.orderedEnabledPlayerBundleIDs
+            if let session = self.session, bundles != self.lastSentEnabledBundles {
+                self.lastSentEnabledBundles = bundles
                 Task { await session.setEnabledBundleIdentifiers(bundles) }
             }
             self.engine.preferencesDidChange()
-            self.syncStatusBar()
         }
 
         appleMusicAuth.onAuthStateChanged = { [weak self] in
             guard let self else { return }
             self.engine.invalidateLyricsCache(forPlayerID: AppleMusicPlugin.playerID, retryIfActive: true)
+        }
+
+        spotifyAuth.onAuthStateChanged = { [weak self] in
+            guard let self else { return }
+            self.engine.invalidateLyricsCache(forPlayerID: SpotifyPlugin.playerID, retryIfActive: true)
+        }
+
+        spotifyTrackIDCache.setOnTrackIDDiscovered { [weak self] in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                self.engine.retryActiveTrackIfMissingLyrics(forPlayerID: SpotifyPlugin.playerID)
+            }
         }
 
         statusBar.onTogglePlayPause = { [weak self] in
@@ -124,8 +147,22 @@ final class LyricsCoordinator {
         engine.invalidateLyricsCache(forPlayerID: AppleMusicPlugin.playerID, retryIfActive: false)
     }
 
+    func presentSpotifySignIn() {
+        spotifySignIn.present { [weak self] spDC, tokens in
+            guard let self else { return }
+            self.spotifyAuth.saveSignedInSession(spDC: spDC, tokens: tokens)
+        }
+    }
+
+    func signOutSpotify() {
+        spotifySignIn.dismiss()
+        spotifyAuth.signOut()
+        engine.invalidateLyricsCache(forPlayerID: SpotifyPlugin.playerID, retryIfActive: false)
+    }
+
     func shutdown() async {
         appleMusicSignIn.dismiss()
+        spotifySignIn.dismiss()
         for task in streamTasks {
             task.cancel()
         }
@@ -204,9 +241,10 @@ final class LyricsCoordinator {
         )
         self.session = mediaSession
 
+        let initialBundles = orderedEnabledPlayerBundleIDs
+        lastSentEnabledBundles = initialBundles
         let mainStreamTask = Task { @MainActor [weak self] in
-            guard let bundles = self?.orderedEnabledPlayerBundleIDs else { return }
-            await mediaSession.setEnabledBundleIdentifiers(bundles)
+            await mediaSession.setEnabledBundleIdentifiers(initialBundles)
             let stream = await mediaSession.start()
             for await snapshot in stream {
                 guard !Task.isCancelled, let self else { break }

@@ -2,6 +2,12 @@ import AppKit
 import PurreLyricsKit
 import SwiftUI
 
+private enum SourceAuthPresentation: Equatable {
+    case signedOut
+    case signedIn(detail: String?)
+    case expired
+}
+
 struct MusicSourcesSettingsView: View {
     let coordinator: LyricsCoordinator
 
@@ -35,18 +41,14 @@ struct MusicSourcesSettingsView: View {
                         PlayerSourceRow(
                             descriptor: plugin.descriptor,
                             isDragging: draggingID == id,
-                            appleMusicAuthStatus: id == AppleMusicPlugin.playerID ? coordinator.appleMusicAuth.status : nil,
+                            authPresentation: authPresentation(for: id),
                             isEnabled: Binding(
                                 get: { preferences.isPlayerEnabled(id) },
                                 set: { preferences.setPlayer(id, enabled: $0) }
                             ),
-                            onAppleMusicSignIn: {
-                                coordinator.presentAppleMusicSignIn()
-                            },
-                            onAppleMusicSignOut: {
-                                coordinator.signOutAppleMusic()
-                            },
-                            dragGesture: makeReorderGesture(for: id, orderedIDs: orderedPlugins.map(\.descriptor.id))
+                            onSignIn: { handleSignIn(for: id) },
+                            onSignOut: { handleSignOut(for: id) },
+                            dragGesture: makeReorderGesture(for: id)
                         )
                         .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height in
                             if height > 0 {
@@ -65,7 +67,48 @@ struct MusicSourcesSettingsView: View {
         .padding(.bottom, 20)
     }
 
-    private func makeReorderGesture(for id: String, orderedIDs: [String]) -> some Gesture {
+    private func authPresentation(for playerID: String) -> SourceAuthPresentation? {
+        switch playerID {
+        case AppleMusicPlugin.playerID:
+            switch coordinator.appleMusicAuth.status {
+            case .signedOut: .signedOut
+            case .signedIn(let storefront): .signedIn(detail: storefront?.uppercased())
+            case .expired: .expired
+            }
+        case SpotifyPlugin.playerID:
+            switch coordinator.spotifyAuth.status {
+            case .signedOut: .signedOut
+            case .signedIn: .signedIn(detail: nil)
+            case .expired: .expired
+            }
+        default:
+            nil
+        }
+    }
+
+    private func handleSignIn(for playerID: String) {
+        switch playerID {
+        case AppleMusicPlugin.playerID:
+            coordinator.presentAppleMusicSignIn()
+        case SpotifyPlugin.playerID:
+            coordinator.presentSpotifySignIn()
+        default:
+            break
+        }
+    }
+
+    private func handleSignOut(for playerID: String) {
+        switch playerID {
+        case AppleMusicPlugin.playerID:
+            coordinator.signOutAppleMusic()
+        case SpotifyPlugin.playerID:
+            coordinator.signOutSpotify()
+        default:
+            break
+        }
+    }
+
+    private func makeReorderGesture(for id: String) -> some Gesture {
         DragGesture(minimumDistance: 2, coordinateSpace: .named("sourcesReorderSpace"))
             .onChanged { value in
                 if draggingID != id {
@@ -110,18 +153,21 @@ struct MusicSourcesSettingsView: View {
 private struct PlayerSourceRow<Drag: Gesture>: View {
     let descriptor: PlayerDescriptor
     let isDragging: Bool
-    let appleMusicAuthStatus: AppleMusicAuthStatus?
+    let authPresentation: SourceAuthPresentation?
     @Binding var isEnabled: Bool
-    let onAppleMusicSignIn: () -> Void
-    let onAppleMusicSignOut: () -> Void
+    let onSignIn: () -> Void
+    let onSignOut: () -> Void
     let dragGesture: Drag
 
     @State private var isHoveringHandle = false
 
     var body: some View {
-        let localizedName: String = if descriptor.id == AppleMusicPlugin.playerID {
+        let localizedName: String = switch descriptor.id {
+        case AppleMusicPlugin.playerID:
             "Apple Music"
-        } else {
+        case SpotifyPlugin.playerID:
+            "Spotify"
+        default:
             AppIconCache.shared.displayName(for: descriptor.bundleIdentifier) ?? descriptor.displayName
         }
         let appIcon = AppIconCache.shared.icon(for: descriptor.bundleIdentifier)
@@ -167,8 +213,8 @@ private struct PlayerSourceRow<Drag: Gesture>: View {
 
             Spacer(minLength: 10)
 
-            if let authStatus = appleMusicAuthStatus, installed {
-                appleMusicAuthButton(for: authStatus)
+            if let authPresentation, installed {
+                authActionButton(for: authPresentation)
             }
 
             Toggle(localizedName, isOn: $isEnabled)
@@ -191,15 +237,15 @@ private struct PlayerSourceRow<Drag: Gesture>: View {
         guard installed else {
             return String(localized: "Not installed")
         }
-        guard let authStatus = appleMusicAuthStatus else {
+        guard let authPresentation else {
             return String(localized: "Installed")
         }
-        switch authStatus {
+        switch authPresentation {
         case .signedOut:
             return String(localized: "Installed · Sign in required")
-        case .signedIn(let storefront):
-            if let storefront, !storefront.isEmpty {
-                return String(format: String(localized: "Installed · Signed in (%@)"), storefront.uppercased())
+        case .signedIn(let detail):
+            if let detail, !detail.isEmpty {
+                return String(format: String(localized: "Installed · Signed in (%@)"), detail)
             }
             return String(localized: "Installed · Signed in")
         case .expired:
@@ -208,25 +254,25 @@ private struct PlayerSourceRow<Drag: Gesture>: View {
     }
 
     private func subtitleColor(installed: Bool) -> Color {
-        if installed, appleMusicAuthStatus == .expired {
+        if installed, authPresentation == .expired {
             return .orange
         }
         return .secondary
     }
 
     @ViewBuilder
-    private func appleMusicAuthButton(for status: AppleMusicAuthStatus) -> some View {
+    private func authActionButton(for status: SourceAuthPresentation) -> some View {
         switch status {
         case .signedOut:
-            Button("Sign In", action: onAppleMusicSignIn)
+            Button("Sign In", action: onSignIn)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
         case .expired:
-            Button("Reconnect", action: onAppleMusicSignIn)
+            Button("Reconnect", action: onSignIn)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
         case .signedIn:
-            Button("Sign Out", action: onAppleMusicSignOut)
+            Button("Sign Out", action: onSignOut)
                 .buttonStyle(.bordered)
                 .controlSize(.small)
         }

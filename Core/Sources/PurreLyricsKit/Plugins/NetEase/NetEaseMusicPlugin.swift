@@ -22,7 +22,7 @@ public struct NetEaseMusicPlugin: MusicSourcePlugin {
     private let http: any HTTPDataFetching
 
     public init(http: (any HTTPDataFetching)? = nil) {
-        self.http = http ?? Self.makeDefaultSession()
+        self.http = http ?? EphemeralHTTP.sharedSession
     }
 
     public func resolveLyrics(for track: NowPlayingTrack) async throws -> LyricsDocument? {
@@ -65,7 +65,7 @@ public struct NetEaseMusicPlugin: MusicSourcePlugin {
         request.httpMethod = "POST"
         request.setValue("application/x-www-form-urlencoded; charset=utf-8", forHTTPHeaderField: "Content-Type")
         request.setValue("https://music.163.com", forHTTPHeaderField: "Referer")
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(EphemeralHTTP.safariUserAgent, forHTTPHeaderField: "User-Agent")
         request.httpBody = components.percentEncodedQuery?.data(using: .utf8)
 
         let (data, _) = try await http.data(for: request)
@@ -99,7 +99,7 @@ public struct NetEaseMusicPlugin: MusicSourcePlugin {
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.setValue("https://music.163.com", forHTTPHeaderField: "Referer")
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(EphemeralHTTP.safariUserAgent, forHTTPHeaderField: "User-Agent")
 
         let (data, _) = try await http.data(for: request)
         let decoded = try JSONDecoder().decode(LyricResponse.self, from: data)
@@ -107,18 +107,6 @@ public struct NetEaseMusicPlugin: MusicSourcePlugin {
             return nil
         }
         return decoded.lrc?.lyric
-    }
-
-    private static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko)"
-
-    private static func makeDefaultSession() -> URLSession {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 8
-        config.timeoutIntervalForResource = 12
-        config.httpCookieAcceptPolicy = .never
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        return URLSession(configuration: config)
     }
 }
 

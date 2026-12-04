@@ -4,8 +4,6 @@ import ServiceManagement
 import SwiftUI
 
 struct GeneralSettingsView: View {
-    let coordinator: LyricsCoordinator
-
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             SettingsCard(title: "How PurreLyrics Works", symbol: "sparkles", symbolTint: .blue) {

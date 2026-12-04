@@ -74,6 +74,23 @@ public final class LyricsSyncEngine {
         }
     }
 
+    /// Retries lyrics resolution for the active track if it currently has no resolved lyrics (e.g. Track ID arrived slightly after MediaRemote).
+    public func retryActiveTrackIfMissingLyrics(forPlayerID playerID: String) {
+        guard activePluginID == playerID,
+              activeDocument == nil,
+              let track = activeTrack,
+              let plugin = registry.plugin(id: playerID) else { return }
+        let key = "\(playerID)|\(track.cacheKey)"
+        Task { [weak self] in
+            guard let self else { return }
+            await self.cache.removeAll(withPrefix: key)
+            guard self.activePluginID == playerID,
+                  self.activeDocument == nil,
+                  self.activeTrack?.isSameTrack(as: track) == true else { return }
+            self.startLyricsResolution(for: track, plugin: plugin)
+        }
+    }
+
     public func handleSnapshot(_ snapshot: PlaybackSnapshot, now: Date = Date()) {
         if let authoritativePlaying = snapshot.playingBundleIdentifiers {
             for (pluginID, stored) in snapshotsByPluginID where stored.isPlaying {

@@ -214,7 +214,7 @@ final class StatusBarHost: NSObject {
             img.isTemplate = true
             let pt: CGFloat = switch style {
             case .star, .purrelyHead: 18
-            case .netEase, .appleMusic: 17
+            case .netEase, .appleMusic, .spotify: 17
             }
             img.size = NSSize(width: pt, height: pt)
             return img

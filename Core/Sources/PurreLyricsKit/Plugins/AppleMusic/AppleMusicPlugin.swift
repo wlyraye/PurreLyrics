@@ -23,7 +23,7 @@ public struct AppleMusicPlugin: MusicSourcePlugin {
         http: (any HTTPDataFetching)? = nil
     ) {
         self.credentials = credentials
-        self.http = http ?? Self.makeDefaultSession()
+        self.http = http ?? EphemeralHTTP.sharedSession
     }
 
     public func resolveLyrics(for track: NowPlayingTrack) async throws -> LyricsDocument? {
@@ -336,7 +336,7 @@ public struct AppleMusicPlugin: MusicSourcePlugin {
             return nil
         }
         var htmlReq = URLRequest(url: browseURL)
-        htmlReq.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        htmlReq.setValue(EphemeralHTTP.safariUserAgent, forHTTPHeaderField: "User-Agent")
         let (htmlData, htmlResp) = try await http.data(for: htmlReq)
         guard (htmlResp as? HTTPURLResponse)?.statusCode == 200,
               let html = String(data: htmlData, encoding: .utf8) else {
@@ -347,7 +347,7 @@ public struct AppleMusicPlugin: MusicSourcePlugin {
         for path in scriptPaths.prefix(4) {
             guard let jsURL = URL(string: path, relativeTo: browseURL)?.absoluteURL else { continue }
             var jsReq = URLRequest(url: jsURL)
-            jsReq.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+            jsReq.setValue(EphemeralHTTP.safariUserAgent, forHTTPHeaderField: "User-Agent")
             let (jsData, jsResp) = try await http.data(for: jsReq)
             guard (jsResp as? HTTPURLResponse)?.statusCode == 200,
                   let js = String(data: jsData, encoding: .utf8) else {
@@ -361,8 +361,13 @@ public struct AppleMusicPlugin: MusicSourcePlugin {
         return nil
     }
 
+    private static let indexScriptRegex = try? NSRegularExpression(pattern: #"(?:src|href)="(/assets/[^"]+\.js)""#)
+    private static let jwtRegex = try? NSRegularExpression(
+        pattern: #"eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20,}"#
+    )
+
     static func extractIndexScriptPaths(from html: String) -> [String] {
-        guard let regex = try? NSRegularExpression(pattern: #"(?:src|href)="(/assets/[^"]+\.js)""#) else {
+        guard let regex = indexScriptRegex else {
             return []
         }
         let range = NSRange(html.startIndex..<html.endIndex, in: html)
@@ -384,9 +389,7 @@ public struct AppleMusicPlugin: MusicSourcePlugin {
     }
 
     static func extractAMPWebPlayJWT(from script: String) -> (token: String, expiresAt: Date?)? {
-        guard let regex = try? NSRegularExpression(
-            pattern: #"eyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}\.[A-Za-z0-9_-]{20,}"#
-        ) else {
+        guard let regex = jwtRegex else {
             return nil
         }
         let range = NSRange(script.startIndex..<script.endIndex, in: script)
@@ -442,20 +445,8 @@ public struct AppleMusicPlugin: MusicSourcePlugin {
         request.setValue(userToken, forHTTPHeaderField: "Media-User-Token")
         request.setValue("https://music.apple.com", forHTTPHeaderField: "Origin")
         request.setValue("https://music.apple.com/", forHTTPHeaderField: "Referer")
-        request.setValue(Self.userAgent, forHTTPHeaderField: "User-Agent")
+        request.setValue(EphemeralHTTP.safariUserAgent, forHTTPHeaderField: "User-Agent")
         return request
-    }
-
-    private static let userAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-
-    private static func makeDefaultSession() -> URLSession {
-        let config = URLSessionConfiguration.ephemeral
-        config.timeoutIntervalForRequest = 8
-        config.timeoutIntervalForResource = 12
-        config.httpCookieAcceptPolicy = .never
-        config.httpShouldSetCookies = false
-        config.urlCache = nil
-        return URLSession(configuration: config)
     }
 }
 

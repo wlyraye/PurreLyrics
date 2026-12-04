@@ -1,5 +1,4 @@
 import AppKit
-import SwiftUI
 import WebKit
 
 /// Hosts an ephemeral `WKWebView` pointed at official `music.apple.com` so the user can sign in directly
@@ -20,8 +19,7 @@ final class AppleMusicSignInWindowController: NSObject, NSWindowDelegate, WKNavi
         self.didComplete = false
 
         if let existing = window {
-            existing.makeKeyAndOrderFront(nil)
-            NSApp.activate(ignoringOtherApps: true)
+            AppActivator.bringToFront(existing)
             return
         }
 
@@ -32,45 +30,15 @@ final class AppleMusicSignInWindowController: NSObject, NSWindowDelegate, WKNavi
         let wv = WKWebView(frame: .zero, configuration: config)
         wv.navigationDelegate = self
         wv.uiDelegate = self
-        wv.customUserAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Safari/605.1.15"
-        wv.translatesAutoresizingMaskIntoConstraints = false
         config.websiteDataStore.httpCookieStore.add(self)
         self.webView = wv
 
-        let container = NSView(frame: NSRect(x: 0, y: 0, width: 520, height: 700))
-
-        let banner = NSHostingView(rootView: SignInBannerView())
-        banner.translatesAutoresizingMaskIntoConstraints = false
-        container.addSubview(banner)
-        container.addSubview(wv)
-
-        NSLayoutConstraint.activate([
-            banner.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            banner.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            banner.topAnchor.constraint(equalTo: container.topAnchor),
-
-            wv.leadingAnchor.constraint(equalTo: container.leadingAnchor),
-            wv.trailingAnchor.constraint(equalTo: container.trailingAnchor),
-            wv.topAnchor.constraint(equalTo: banner.bottomAnchor),
-            wv.bottomAnchor.constraint(equalTo: container.bottomAnchor),
-        ])
-
-        let win = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 520, height: 700),
-            styleMask: [.titled, .closable, .resizable, .miniaturizable],
-            backing: .buffered,
-            defer: false
+        self.window = WebSignInWindowHelper.makeSignInWindow(
+            title: String(localized: "Sign in to Apple Music"),
+            bannerMessage: "Sign in to Apple Music below. This window closes automatically once connected.",
+            webView: wv,
+            delegate: self
         )
-        win.title = String(localized: "Sign in to Apple Music")
-        win.minSize = NSSize(width: 440, height: 560)
-        win.isReleasedWhenClosed = false
-        win.delegate = self
-        win.contentView = container
-        win.center()
-        win.makeKeyAndOrderFront(nil)
-        NSApp.activate(ignoringOtherApps: true)
-
-        self.window = win
 
         if let url = URL(string: "https://music.apple.com") {
             wv.load(URLRequest(url: url))
@@ -88,12 +56,14 @@ final class AppleMusicSignInWindowController: NSObject, NSWindowDelegate, WKNavi
         pollTimer = nil
 
         if let wv = webView {
+            wv.stopLoading()
             wv.configuration.websiteDataStore.httpCookieStore.remove(self)
             wv.navigationDelegate = nil
             wv.uiDelegate = nil
         }
         webView = nil
 
+        popupWebView?.stopLoading()
         popupWebView?.navigationDelegate = nil
         popupWebView?.uiDelegate = nil
         popupWebView = nil
@@ -138,27 +108,17 @@ final class AppleMusicSignInWindowController: NSObject, NSWindowDelegate, WKNavi
         for navigationAction: WKNavigationAction,
         windowFeatures: WKWindowFeatures
     ) -> WKWebView? {
-        let popup = WKWebView(frame: NSRect(x: 0, y: 0, width: 480, height: 640), configuration: configuration)
-        popup.uiDelegate = self
-        popup.navigationDelegate = self
-        popup.customUserAgent = webView.customUserAgent
-
-        let pWin = NSWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 480, height: 640),
-            styleMask: [.titled, .closable, .resizable],
-            backing: .buffered,
-            defer: false
+        let popup = WebSignInWindowHelper.makeOAuthPopup(
+            title: String(localized: "Apple Account"),
+            configuration: configuration,
+            userAgent: webView.customUserAgent,
+            navigationDelegate: self,
+            uiDelegate: self,
+            windowDelegate: self
         )
-        pWin.title = String(localized: "Apple Account")
-        pWin.isReleasedWhenClosed = false
-        pWin.delegate = self
-        pWin.contentView = popup
-        pWin.center()
-        pWin.makeKeyAndOrderFront(nil)
-
-        popupWebView = popup
-        popupWindow = pWin
-        return popup
+        popupWindow = popup.window
+        popupWebView = popup.webView
+        return popup.webView
     }
 
     func webViewDidClose(_ webView: WKWebView) {
@@ -217,26 +177,5 @@ final class AppleMusicSignInWindowController: NSObject, NSWindowDelegate, WKNavi
             return first.lowercased()
         }
         return nil
-    }
-}
-
-private struct SignInBannerView: View {
-    var body: some View {
-        HStack(spacing: 8) {
-            Image(systemName: "lock.shield")
-                .font(.callout)
-                .foregroundStyle(.secondary)
-            Text("Sign in to Apple Music below. This window closes automatically once connected.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-            Spacer()
-        }
-        .padding(.horizontal, 14)
-        .padding(.vertical, 9)
-        .background(.bar)
-        .overlay(alignment: .bottom) {
-            Divider().opacity(0.6)
-        }
     }
 }

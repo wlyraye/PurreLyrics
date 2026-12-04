@@ -214,6 +214,10 @@ struct LyricsSyncEngineTests {
         prefs3.menuBarIconStyle = .appleMusic
         let prefs4 = UserPreferences(defaults: defaults)
         #expect(prefs4.menuBarIconStyle == .appleMusic)
+
+        prefs4.menuBarIconStyle = .spotify
+        let prefs5 = UserPreferences(defaults: defaults)
+        #expect(prefs5.menuBarIconStyle == .spotify)
     }
 }
 

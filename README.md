@@ -40,13 +40,22 @@
       Sign in under <em>Settings → Sources</em> on first use to display official real-time synchronized lyrics in your menu bar.
     </td>
   </tr>
+  <tr>
+    <td align="center" width="72">
+      <img src="docs/assets/spotify.png" width="40" height="40" alt="Spotify" />
+    </td>
+    <td>
+      <strong>Spotify</strong><br />
+      Sign in under <em>Settings → Sources</em> on first use to display Spotify's official synchronized lyrics in your menu bar (falls back cleanly to song title &amp; artist for tracks without official lyrics).
+    </td>
+  </tr>
 </table>
 
 ### How It Differs from Built-in Player Features
 
 | Dimension | Music Apps Built-in | PurreLyrics |
 | :--- | :--- | :--- |
-| **Apple Music menu bar lyrics** | Not available on macOS | Real-time official synchronized lyrics in the menu bar |
+| **Apple Music & Spotify menu bar lyrics** | Not available on macOS | Real-time official synchronized lyrics right in the menu bar |
 | **Menu bar visual purity** | Packed with previous, pause, like, and settings buttons beside lyrics | **Pure lyrics text only** — zero clutter in your menu bar |
 | **Menu bar width stability** | Expands and shrinks with every line, pushing nearby icons back and forth | **Fixed to your chosen width** — long lines scroll smoothly inside, rock steady |
 | **Multi-player experience** | Inconsistent styles or conflicting bars across apps | **Clean, unified look** with configurable priority when multiple apps play at once |
@@ -73,7 +82,7 @@
 1. **Start Listening**
    - Launch **PurreLyrics**—a sleek monochrome icon appears in your menu bar.
    - Right-click the icon and go to *Settings → Sources* to check which supported music apps are installed on your Mac and enable the ones you want to show lyrics for.
-   - Play a song in your music app (sign in once first if using Apple Music); the menu bar automatically switches to real-time synchronized lyrics, and collapses back to the icon once all music apps quit.
+   - Play a song in your music app (sign in once first if using Apple Music or Spotify); the menu bar automatically switches to real-time synchronized lyrics, and collapses back to the icon once all music apps quit.
 
 2. **Gestures & Quick Controls**
    - **Left double-click** the menu bar lyric: Immediately pause or resume the music app currently showing lyrics.
@@ -81,9 +90,7 @@
    - **Hold `⌘` + drag**: Freely adjust PurreLyrics's position in your menu bar.
 
 3. **Personalization**
-   - **Display**: Adjust **Fixed width** (`100–340 pt`), **Font size** (`12 / 13 / 14 pt`), millisecond **Timing offset**, and **When paused** behavior:
-     - *Collapse to icon*: Switch between **Star**, **Purrel Head**, **NetEase Music**, and **Apple Music** monochrome icons from the popup selector;
-     - *Keep last lyric*: Freeze the current lyric line on pause until your music app quits.
+   - **Display**: Adjust **Fixed width** (`100–340 pt`), **Font size** (`12 / 13 / 14 pt`), **When paused** (*Collapse to icon* or *Keep last lyric*), **Menu bar icon** (choose between **Star**, **Purrel Head**, **NetEase Music**, **Apple Music**, and **Spotify** monochrome icons), and millisecond **Timing offset**.
    - **Sources**: Toggle each music source independently, and drag the `≡` handle on the left up or down to set **display priority when multiple sources play simultaneously** (when only one source is playing, that source is always shown).
    - **General**: Switch interface language (*Follow System / English / 简体中文*) and enable **Launch at login**.
 
