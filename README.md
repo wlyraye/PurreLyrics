@@ -21,35 +21,11 @@
 
 ### Supported Music Apps
 
-<table>
-  <tr>
-    <td align="center" width="72">
-      <img src="docs/assets/netease-music.png" width="40" height="40" alt="NetEase Cloud Music" />
-    </td>
-    <td>
-      <strong>NetEase Cloud Music</strong><br />
-      Works out of the box. Turn off NetEase Music's built-in menu bar lyrics in its settings to avoid duplicate lyrics.
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="72">
-      <img src="docs/assets/apple-music.png" width="40" height="40" alt="Apple Music" />
-    </td>
-    <td>
-      <strong>Apple Music</strong><br />
-      Sign in under <em>Settings → Sources</em> on first use to display official real-time synchronized lyrics in your menu bar.
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="72">
-      <img src="docs/assets/spotify.png" width="40" height="40" alt="Spotify" />
-    </td>
-    <td>
-      <strong>Spotify</strong><br />
-      Sign in under <em>Settings → Sources</em> on first use to display Spotify's official synchronized lyrics in your menu bar (falls back cleanly to song title &amp; artist for tracks without official lyrics).
-    </td>
-  </tr>
-</table>
+<p>
+  <img src="docs/assets/netease-music.png" width="48" height="48" alt="NetEase Cloud Music" title="NetEase Cloud Music" />&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/apple-music.png" width="48" height="48" alt="Apple Music" title="Apple Music" />&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/spotify.png" width="48" height="48" alt="Spotify" title="Spotify" />
+</p>
 
 ### How It Differs from Built-in Player Features
 

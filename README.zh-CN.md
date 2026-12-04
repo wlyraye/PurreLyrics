@@ -21,32 +21,11 @@
 
 ### 已支持的音乐软件
 
-<table>
-  <tr>
-    <td align="center" width="72">
-      <img src="docs/assets/netease-music.png" width="40" height="40" alt="网易云音乐" />
-    </td>
-    <td>
-      <strong>网易云音乐</strong><br />
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="72">
-      <img src="docs/assets/apple-music.png" width="40" height="40" alt="Apple Music" />
-    </td>
-    <td>
-      <strong>Apple Music</strong><br />
-    </td>
-  </tr>
-  <tr>
-    <td align="center" width="72">
-      <img src="docs/assets/spotify.png" width="40" height="40" alt="Spotify" />
-    </td>
-    <td>
-      <strong>Spotify</strong><br />
-    </td>
-  </tr>
-</table>
+<p>
+  <img src="docs/assets/netease-music.png" width="48" height="48" alt="网易云音乐" title="网易云音乐" />&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/apple-music.png" width="48" height="48" alt="Apple Music" title="Apple Music" />&nbsp;&nbsp;&nbsp;
+  <img src="docs/assets/spotify.png" width="48" height="48" alt="Spotify" title="Spotify" />
+</p>
 
 ### 与音乐软件自带功能有什么不同？
 
