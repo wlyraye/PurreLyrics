@@ -15,6 +15,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
     private var hasBeenShown = false
     private var reportedTab: SettingsTab?
     private var resizeTask: Task<Void, Never>?
+    var onClose: (() -> Void)?
 
     init(coordinator: LyricsCoordinator) {
         self.coordinator = coordinator
@@ -89,6 +90,21 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         saveTopLeft()
+        resizeTask?.cancel()
+        resizeTask = nil
+        tabs.onSelect = nil
+        tabs.onWillTransition = nil
+        tabs.cancelActiveTransition()
+        for item in tabs.tabViewItems {
+            (item.viewController as? SettingsTabContainerController)?.teardown()
+        }
+        window?.delegate = nil
+        window?.contentViewController = nil
+        let closeHandler = onClose
+        onClose = nil
+        DispatchQueue.main.async {
+            closeHandler?()
+        }
     }
 
     // MARK: - Private Sizing & Transitions
@@ -219,6 +235,11 @@ private final class SettingsTabContainerController: NSViewController {
         return height.isFinite && height > 0 ? height.rounded(.up) : SettingsWindowController.defaultContentHeight
     }
 
+    func teardown() {
+        onHeightChange = nil
+        reporter.onChange = nil
+    }
+
     override func loadView() {
         let view = NSView(
             frame: NSRect(
@@ -251,6 +272,11 @@ private final class SettingsTabViewController: NSTabViewController {
 
     private var finishRunningFade: (() -> Void)?
     private var fadeGeneration = 0
+
+    func cancelActiveTransition() {
+        fadeGeneration += 1
+        finishRunningFade = nil
+    }
 
     override func viewDidLoad() {
         super.viewDidLoad()

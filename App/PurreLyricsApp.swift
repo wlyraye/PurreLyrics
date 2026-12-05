@@ -21,7 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var settingsController: SettingsWindowController?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.1.0"
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.2.0"
         Log.app.notice("PurreLyrics \(version, privacy: .public) launched")
 
         coordinator.onOpenSettings = { [weak self] tab in
@@ -54,7 +54,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             coordinator.preferences.selectedSettingsTab = tab
         }
         if settingsController == nil {
-            settingsController = SettingsWindowController(coordinator: coordinator)
+            let controller = SettingsWindowController(coordinator: coordinator)
+            controller.onClose = { [weak self, weak controller] in
+                guard let self, self.settingsController === controller else { return }
+                self.settingsController = nil
+            }
+            settingsController = controller
         }
         settingsController?.show()
     }

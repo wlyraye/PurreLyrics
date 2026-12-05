@@ -51,12 +51,12 @@ run: build
 	sleep 0.25
 	open $(APP)
 
-install: build
+install: release-build
 	-osascript -e 'quit app "PurreLyrics"'
 	-pkill -x PurreLyrics
 	sleep 0.25
 	rm -rf /Applications/PurreLyrics.app
-	ditto $(APP) /Applications/PurreLyrics.app
+	ditto $(RELEASE_APP) /Applications/PurreLyrics.app
 	touch /Applications/PurreLyrics.app
 	open /Applications/PurreLyrics.app
 

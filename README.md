@@ -37,6 +37,7 @@
 | **Multi-player experience** | Inconsistent styles or conflicting bars across apps | **Clean, unified look** with configurable priority when multiple apps play at once |
 | **No browser video mix-ups** | Shortcuts or clicks often pause Bilibili / YouTube videos by mistake | **Strictly targets the active music app** — never touches browser videos |
 | **System privacy popups** | Often prompts for Accessibility, Screen Recording, or Automation access | **Zero system permission popups** — ready right away |
+| **Memory & disk footprint** | Heavy Electron / WebKit apps or local lyric cache folders on disk | **~17–30 MB total RAM**, **~0% idle CPU**, **~9 MB app size** — lyrics stay strictly in memory with **zero disk writes** (only a 4 KB preferences plist) |
 
 ### Installation & First Launch
 
