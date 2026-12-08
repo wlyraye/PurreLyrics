@@ -58,7 +58,7 @@ struct AboutSettingsView: View {
 
     private static var versionString: String {
         let info = Bundle.main.infoDictionary
-        let version = info?["CFBundleShortVersionString"] as? String ?? "0.2.0"
+        let version = info?["CFBundleShortVersionString"] as? String ?? "0.2.1"
         return String(localized: "Version \(version)", comment: "About tab: version")
     }
 }

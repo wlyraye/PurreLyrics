@@ -4,7 +4,7 @@
   <p><strong>Native, pure menu bar lyrics utility for macOS 26.</strong></p>
 
   <p>
-    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/badge/Release-v0.2.0-10B981" alt="Latest Release" /></a>
+    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/badge/Release-v0.2.1-10B981" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-26.0%2B-111827?logo=apple&logoColor=white" alt="macOS 26+" />
     <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2" />
     <img src="https://img.shields.io/badge/License-MIT-3B82F6" alt="MIT License" />

@@ -51,8 +51,8 @@ targets:
       properties:
         CFBundleName: PurreLyrics
         CFBundleDisplayName: PurreLyrics
-        CFBundleShortVersionString: "0.2.0"
-        CFBundleVersion: "2"
+        CFBundleShortVersionString: "0.2.1"
+        CFBundleVersion: "3"
         LSUIElement: true
         CFBundleAllowMixedLocalizations: true
         CFBundleLocalizations: [en, zh-Hans]
