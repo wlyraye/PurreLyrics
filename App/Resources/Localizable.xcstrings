@@ -153,12 +153,12 @@
         }
       }
     },
-    "Double-click the menu bar lyric to pause or resume.": {
+    "Double-click": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "左键双击菜单栏歌词切换暂停或播放。"
+            "value": "双击"
           }
         }
       }
@@ -189,26 +189,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "编辑"
-          }
-        }
-      }
-    },
-    "Extensible Players": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "可扩展架构"
-          }
-        }
-      }
-    },
-    "Features": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "特性"
           }
         }
       }
@@ -270,26 +250,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "隐藏 PurreLyrics"
-          }
-        }
-      }
-    },
-    "How PurreLyrics Works": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "使用指南"
-          }
-        }
-      }
-    },
-    "Icon shown when paused or idle.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "暂停或空闲时显示的菜单栏图标。"
           }
         }
       }
@@ -374,12 +334,12 @@
         }
       }
     },
-    "Lyrics stay in memory only, never saved to disk.": {
+    "Left-click to play/pause": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "歌词仅存于内存缓存，绝不写入磁盘。"
+            "value": "左键暂停/播放"
           }
         }
       }
@@ -400,26 +360,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "菜单栏图标"
-          }
-        }
-      }
-    },
-    "Menu bar lyric text size.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "调整菜单栏歌词文字大小。"
-          }
-        }
-      }
-    },
-    "Menu bar width; long lines scroll.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "菜单栏固定宽度，超长歌词横向滚动。"
           }
         }
       }
@@ -451,26 +391,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "下一首"
-          }
-        }
-      }
-    },
-    "No Accessibility, Screen Recording, or data prompts.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无需辅助功能、录屏或跨应用数据权限。"
-          }
-        }
-      }
-    },
-    "No Permissions Needed": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "无需系统权限"
           }
         }
       }
@@ -525,16 +445,6 @@
         }
       }
     },
-    "Plugin-based player support with no external scrapers.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "插件化播放器支持，不接入第三方外部歌词源。"
-          }
-        }
-      }
-    },
     "Previous Track": {
       "localizations": {
         "zh-Hans": {
@@ -585,26 +495,6 @@
         }
       }
     },
-    "Quitting players restores the icon.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "退出所有音乐软件后恢复为图标。"
-          }
-        }
-      }
-    },
-    "Relaunches PurreLyrics to apply.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "切换后自动重启生效。"
-          }
-        }
-      }
-    },
     "Reconnect": {
       "localizations": {
         "zh-Hans": {
@@ -621,16 +511,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "重置"
-          }
-        }
-      }
-    },
-    "Right-click the lyric or icon for Settings and Quit.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "右键单击歌词或图标打开设置或退出。"
           }
         }
       }
@@ -661,16 +541,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "设置…"
-          }
-        }
-      }
-    },
-    "Shift lyric sync in milliseconds.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "按毫秒微调歌词同步时间。"
           }
         }
       }
@@ -745,6 +615,16 @@
         }
       }
     },
+    "Single-click": {
+      "localizations": {
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "单击"
+          }
+        }
+      }
+    },
     "Sources": {
       "comment": "Settings tab",
       "localizations": {
@@ -786,32 +666,12 @@
         }
       }
     },
-    "Start automatically when you sign in.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "登录 macOS 时自动启动。"
-          }
-        }
-      }
-    },
     "Timing offset": {
       "localizations": {
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
             "value": "时间轴偏移"
-          }
-        }
-      }
-    },
-    "Turn off built-in menu bar lyrics in NetEase Music.": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "请先关闭网易云音乐自带的菜单栏歌词。"
           }
         }
       }
@@ -843,16 +703,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "窗口"
-          }
-        }
-      }
-    },
-    "Zero Disk Footprint": {
-      "localizations": {
-        "zh-Hans": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "磁盘零占用"
           }
         }
       }

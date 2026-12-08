@@ -4,97 +4,37 @@ import ServiceManagement
 import SwiftUI
 
 struct GeneralSettingsView: View {
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            SettingsCard(title: "How PurreLyrics Works", symbol: "sparkles", symbolTint: .blue) {
-                VStack(alignment: .leading, spacing: 11) {
-                    GuideRow(
-                        symbol: "hand.tap.fill",
-                        tint: .blue,
-                        text: "Double-click the menu bar lyric to pause or resume."
-                    )
-                    Divider()
-                        .opacity(0.45)
-                    GuideRow(
-                        symbol: "contextualmenu.and.cursorarrow",
-                        tint: .indigo,
-                        text: "Right-click the lyric or icon for Settings and Quit."
-                    )
-                    Divider()
-                        .opacity(0.45)
-                    GuideRow(
-                        symbol: "command",
-                        tint: .purple,
-                        text: "Turn off built-in menu bar lyrics in NetEase Music."
-                    )
-                }
-            }
+    let preferences: UserPreferences
 
+    var body: some View {
+        @Bindable var preferences = preferences
+
+        VStack(alignment: .leading, spacing: 18) {
             SettingsCard(title: "General", symbol: "gearshape", symbolTint: .secondary) {
+                SettingRow(
+                    symbol: "hand.tap",
+                    tint: .indigo,
+                    title: "Left-click to play/pause"
+                ) {
+                    Picker("Left-click to play/pause", selection: $preferences.playbackToggleClickMode) {
+                        Text("Single-click").tag(PlaybackToggleClickMode.singleClick)
+                        Text("Double-click").tag(PlaybackToggleClickMode.doubleClick)
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                Divider()
+                    .opacity(0.45)
                 LanguageRow()
                 Divider()
                     .opacity(0.45)
                 LaunchAtLoginRow()
             }
-
-            SettingsCard(title: "Features", symbol: "leaf.fill", symbolTint: .green) {
-                FeatureRow(
-                    symbol: "internaldrive",
-                    tint: .blue,
-                    title: "Zero Disk Footprint",
-                    subtitle: "Lyrics stay in memory only, never saved to disk."
-                )
-                Divider()
-                    .opacity(0.45)
-                FeatureRow(
-                    symbol: "checkmark.shield",
-                    tint: .green,
-                    title: "No Permissions Needed",
-                    subtitle: "No Accessibility, Screen Recording, or data prompts."
-                )
-                Divider()
-                    .opacity(0.45)
-                FeatureRow(
-                    symbol: "puzzlepiece.extension",
-                    tint: .indigo,
-                    title: "Extensible Players",
-                    subtitle: "Plugin-based player support with no external scrapers."
-                )
-            }
         }
         .padding(.horizontal, 20)
         .padding(.top, 10)
         .padding(.bottom, 20)
-    }
-}
-
-private struct FeatureRow: View {
-    let symbol: String
-    let tint: Color
-    let title: LocalizedStringKey
-    let subtitle: LocalizedStringKey
-
-    var body: some View {
-        SettingRow(symbol: symbol, tint: tint, title: title, subtitle: subtitle) {
-            EmptyView()
-        }
-    }
-}
-
-private struct GuideRow: View {
-    let symbol: String
-    let tint: Color
-    let text: LocalizedStringKey
-
-    var body: some View {
-        HStack(alignment: .center, spacing: 12) {
-            TintedIconBadge(symbol: symbol, tint: tint, size: 26)
-            Text(text)
-                .font(.callout)
-                .foregroundStyle(.primary.opacity(0.85))
-                .lineLimit(1)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -105,8 +45,7 @@ private struct LanguageRow: View {
         SettingRow(
             symbol: "globe",
             tint: .blue,
-            title: "Language",
-            subtitle: "Relaunches PurreLyrics to apply."
+            title: "Language"
         ) {
             Picker("Language", selection: Binding(
                 get: { selection },
@@ -139,8 +78,7 @@ private struct LaunchAtLoginRow: View {
             SettingRow(
                 symbol: "power",
                 tint: .green,
-                title: "Launch at login",
-                subtitle: "Start automatically when you sign in."
+                title: "Launch at login"
             ) {
                 Toggle("Launch at login", isOn: Binding(get: { status == .enabled }, set: { setEnabled($0) }))
                     .labelsHidden()

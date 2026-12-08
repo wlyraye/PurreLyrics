@@ -13,7 +13,7 @@ final class MarqueeLyricView: NSView {
     private let fadeMaskLayer = CAGradientLayer()
 
     private var currentText: String = ""
-    private var currentFontSize: CGFloat = 13
+    private var currentFontSize: CGFloat = 14
     private var currentMaxWidth: CGFloat = 180
     private var currentLineDuration: TimeInterval = 4.0
     private var currentIsPaused: Bool = false

@@ -13,8 +13,7 @@ struct DisplaySettingsView: View {
                 SettingRow(
                     symbol: "arrow.left.and.right.square",
                     tint: .blue,
-                    title: "Fixed width",
-                    subtitle: "Menu bar width; long lines scroll."
+                    title: "Fixed width"
                 ) {
                     HStack(spacing: 10) {
                         Slider(
@@ -37,8 +36,7 @@ struct DisplaySettingsView: View {
                 SettingRow(
                     symbol: "textformat.size",
                     tint: .cyan,
-                    title: "Font size",
-                    subtitle: "Menu bar lyric text size."
+                    title: "Font size"
                 ) {
                     Picker("Font size", selection: $preferences.fontSize) {
                         Text("12 pt").tag(12.0)
@@ -56,8 +54,7 @@ struct DisplaySettingsView: View {
                 SettingRow(
                     symbol: "pause.circle",
                     tint: .indigo,
-                    title: "When paused",
-                    subtitle: "Quitting players restores the icon."
+                    title: "When paused"
                 ) {
                     Picker("When paused", selection: $preferences.pausedDisplayMode) {
                         Text("Collapse to icon").tag(PausedDisplayMode.collapseToIcon)
@@ -74,8 +71,7 @@ struct DisplaySettingsView: View {
                 SettingRow(
                     symbol: "sparkles",
                     tint: .purple,
-                    title: "Menu bar icon",
-                    subtitle: "Icon shown when paused or idle."
+                    title: "Menu bar icon"
                 ) {
                     MenuBarIconPicker(selection: $preferences.menuBarIconStyle)
                 }
@@ -86,8 +82,7 @@ struct DisplaySettingsView: View {
                 SettingRow(
                     symbol: "timer",
                     tint: .orange,
-                    title: "Timing offset",
-                    subtitle: "Shift lyric sync in milliseconds."
+                    title: "Timing offset"
                 ) {
                     HStack(spacing: 8) {
                         Text(Self.formattedOffset(preferences.lyricsOffsetMs))

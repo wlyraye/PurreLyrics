@@ -275,6 +275,7 @@ final class LyricsCoordinator {
             _ = preferences.maxBarWidth
             _ = preferences.fontSize
             _ = preferences.menuBarIconStyle
+            _ = preferences.playbackToggleClickMode
         } onChange: { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
@@ -289,7 +290,8 @@ final class LyricsCoordinator {
             state: engine.displayState,
             maxBarWidth: preferences.maxBarWidth,
             fontSize: preferences.fontSize,
-            iconStyle: preferences.menuBarIconStyle
+            iconStyle: preferences.menuBarIconStyle,
+            toggleClickMode: preferences.playbackToggleClickMode
         )
     }
 }

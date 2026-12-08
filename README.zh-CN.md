@@ -4,7 +4,7 @@
   <p><strong>原生 macOS 26 纯净菜单栏歌词工具。</strong></p>
 
   <p>
-    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/github/v/release/wlyraye/PurreLyrics?label=Release&color=10B981" alt="Latest Release" /></a>
+    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/badge/Release-v0.2.0-10B981" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-26.0%2B-111827?logo=apple&logoColor=white" alt="macOS 26+" />
     <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2" />
     <img src="https://img.shields.io/badge/License-MIT-3B82F6" alt="MIT License" />
@@ -62,14 +62,14 @@
    - 打开音乐软件播放歌曲（使用 Apple Music 或 Spotify 前需要登录一次），菜单栏会自动切换为实时同步歌词；退出所有音乐软件后会自动收起恢复成小图标。
 
 2. **日常手势与快捷操作**
-   - **左键双击**菜单栏歌词：立即暂停或继续播放当前正在显示歌词的那个音乐软件。
+   - **左键点击**菜单栏歌词（可在 *设置 → 通用* 中选择 **单击** 或 **双击**）：立即暂停或继续播放当前正在显示歌词的那个音乐软件。
    - **右键单击**歌词或图标：打开下拉栏，查看当前音源与歌名，直接控制 **上一首 / 播放暂停 / 下一首**，或打开 **设置** 与 **退出**。
    - **按住 `⌘` + 拖动**：自由调整 PurreLyrics 在菜单栏中的位置。
 
 3. **个性化设置**
-   - **显示**：自由调节 **固定宽度**（`100–340 pt`）、**歌词字号**（`12 / 13 / 14 pt`）、**暂停播放时** 的行为（*折叠为菜单栏图标* 或 *保留最后一句歌词*）、**菜单栏图标**（随时切换 **星星**、**Purrel 头部**、**网易云音乐**、**Apple Music**、**Spotify** 五款单色图标），以及毫秒级 **时间轴偏移**。
+   - **显示**：自由调节 **固定宽度**（`100–340 pt`）、**歌词字号**（`12 / 13 / 14 pt`）、**暂停播放时** 的行为（*折叠为菜单栏图标* 或 *保留最后一句歌词*）、**菜单栏图标**（随时切换 **Purrel 头部**、**星星**、**网易云音乐**、**Apple Music**、**Spotify** 五款单色图标），以及毫秒级 **时间轴偏移**。
    - **来源**：独立开关各个音乐来源，按住左侧 `≡` 三条线上下拖动即可调整 **多个来源同时播放时的优先显示顺序**（只有一个来源播放时，始终显示正在播放的那一个）。
-   - **通用**：切换界面语言（*跟随系统 / English / 简体中文*）及开启 **登录时打开**。
+   - **通用**：设置 **左键暂停/播放**（*单击 / 双击*）、切换界面语言（*跟随系统 / English / 简体中文*）及开启 **登录时打开**。
 
 ---
 

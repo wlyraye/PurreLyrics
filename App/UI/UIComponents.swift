@@ -48,7 +48,7 @@ final class SettingsHeightReporter {
 }
 
 struct SettingsPane<Content: View>: View {
-    static var width: CGFloat { 600 }
+    static var width: CGFloat { 530 }
 
     let reporter: SettingsHeightReporter
     @ViewBuilder var content: Content
@@ -87,7 +87,6 @@ struct SettingRow<Accessory: View>: View {
     var symbol: String?
     var tint: Color = .accentColor
     let title: LocalizedStringKey
-    var subtitle: LocalizedStringKey?
     @ViewBuilder var accessory: Accessory
 
     var body: some View {
@@ -95,16 +94,10 @@ struct SettingRow<Accessory: View>: View {
             if let symbol {
                 TintedIconBadge(symbol: symbol, tint: tint)
             }
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.body.weight(.medium))
-                if let subtitle {
-                    Text(subtitle)
-                        .font(.callout)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
+            Text(title)
+                .font(.body.weight(.medium))
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
             Spacer(minLength: 12)
             accessory
         }

@@ -118,7 +118,7 @@ final class SettingsWindowController: NSWindowController, NSWindowDelegate {
         case .sources:
             rootView = AnyView(SettingsPane(reporter: reporter) { MusicSourcesSettingsView(coordinator: coordinator) })
         case .general:
-            rootView = AnyView(SettingsPane(reporter: reporter) { GeneralSettingsView() })
+            rootView = AnyView(SettingsPane(reporter: reporter) { GeneralSettingsView(preferences: coordinator.preferences) })
         case .about:
             rootView = AnyView(SettingsPane(reporter: reporter) { AboutSettingsView() })
         }

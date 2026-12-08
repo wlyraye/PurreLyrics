@@ -69,9 +69,16 @@ public enum PausedDisplayMode: String, CaseIterable, Identifiable, Sendable {
     public var id: Self { self }
 }
 
+public enum PlaybackToggleClickMode: String, CaseIterable, Identifiable, Sendable {
+    case singleClick = "single_click"
+    case doubleClick = "double_click"
+
+    public var id: Self { self }
+}
+
 public enum MenuBarIconStyle: String, CaseIterable, Identifiable, Sendable {
-    case star = "star"
     case purrelyHead = "purrely_head"
+    case star = "star"
     case netEase = "netease"
     case appleMusic = "apple_music"
     case spotify = "spotify"
@@ -97,6 +104,7 @@ public final class UserPreferences {
         static let fontSize = "fontSize.v1"
         static let pausedDisplayMode = "pausedDisplayMode.v1"
         static let menuBarIconStyle = "menuBarIconStyle.v1"
+        static let playbackToggleClickMode = "playbackToggleClickMode.v1"
         static let lyricsOffsetMs = "lyricsOffsetMs.v1"
         static let enabledPlayerIDs = "enabledPlayerIDs.v1"
         static let playerPriorityOrder = "playerPriorityOrder.v1"
@@ -106,7 +114,7 @@ public final class UserPreferences {
     public static let minAllowedWidth: Double = 100
     public static let maxAllowedWidth: Double = 340
     public static let defaultBarWidth: Double = 180
-    public static let defaultFontSize: Double = 13
+    public static let defaultFontSize: Double = 14
     /// Built-in default lead compensation (+200 ms) so UI `0 ms` matches live audio output.
     public static let baseSyncLeadMs: Int = 200
 
@@ -152,6 +160,13 @@ public final class UserPreferences {
     public var menuBarIconStyle: MenuBarIconStyle {
         didSet {
             defaults.set(menuBarIconStyle.rawValue, forKey: Keys.menuBarIconStyle)
+            onChange?()
+        }
+    }
+
+    public var playbackToggleClickMode: PlaybackToggleClickMode {
+        didSet {
+            defaults.set(playbackToggleClickMode.rawValue, forKey: Keys.playbackToggleClickMode)
             onChange?()
         }
     }
@@ -209,7 +224,14 @@ public final class UserPreferences {
            let parsedIcon = MenuBarIconStyle(rawValue: rawIcon) {
             self.menuBarIconStyle = parsedIcon
         } else {
-            self.menuBarIconStyle = .star
+            self.menuBarIconStyle = .purrelyHead
+        }
+
+        if let rawClickMode = defaults.string(forKey: Keys.playbackToggleClickMode),
+           let parsedClickMode = PlaybackToggleClickMode(rawValue: rawClickMode) {
+            self.playbackToggleClickMode = parsedClickMode
+        } else {
+            self.playbackToggleClickMode = .doubleClick
         }
 
         let savedOffset = defaults.object(forKey: Keys.lyricsOffsetMs) as? Int ?? 0

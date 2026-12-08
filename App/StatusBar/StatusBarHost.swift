@@ -40,8 +40,8 @@ final class StatusBarHost: NSObject {
             (button.cell as? NSButtonCell)?.highlightsBy = []
 
             let iv = NSImageView()
-            iv.image = Self.makeMenuBarIcon(for: .star)
-            appliedIconStyle = .star
+            iv.image = Self.makeMenuBarIcon(for: .purrelyHead)
+            appliedIconStyle = .purrelyHead
             iv.imageScaling = .scaleProportionallyDown
             iv.translatesAutoresizingMaskIntoConstraints = false
             iv.setAccessibilityElement(false)
@@ -58,7 +58,7 @@ final class StatusBarHost: NSObject {
             let overlay = StatusBarGestureOverlayView(frame: button.bounds)
             overlay.autoresizingMask = [.width, .height]
             overlay.setAccessibilityElement(false)
-            overlay.onLeftDoubleClick = { [weak self] in
+            overlay.onTogglePlayPauseClick = { [weak self] in
                 _ = self?.onTogglePlayPause?()
             }
             overlay.onRightClick = { [weak self] in
@@ -81,8 +81,16 @@ final class StatusBarHost: NSObject {
         statusItem = item
     }
 
-    func apply(state: MenuBarDisplayState, maxBarWidth: Double, fontSize: Double, iconStyle: MenuBarIconStyle) {
+    func apply(
+        state: MenuBarDisplayState,
+        maxBarWidth: Double,
+        fontSize: Double,
+        iconStyle: MenuBarIconStyle,
+        toggleClickMode: PlaybackToggleClickMode = .doubleClick
+    ) {
         guard let statusItem, let button = statusItem.button else { return }
+
+        gestureOverlay?.toggleClickMode = toggleClickMode
 
         if appliedIconStyle != iconStyle {
             iconImageView?.image = Self.makeMenuBarIcon(for: iconStyle)
@@ -229,7 +237,8 @@ final class StatusBarHost: NSObject {
 /// so macOS 26 never draws its click highlight pill animation, while passing ⌘-drags through.
 @MainActor
 private final class StatusBarGestureOverlayView: NSView {
-    var onLeftDoubleClick: (() -> Void)?
+    var toggleClickMode: PlaybackToggleClickMode = .doubleClick
+    var onTogglePlayPauseClick: (() -> Void)?
     var onRightClick: (() -> Void)?
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -249,9 +258,20 @@ private final class StatusBarGestureOverlayView: NSView {
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard !event.modifierFlags.contains(.control) else { return }
-        if event.clickCount == 2 {
-            onLeftDoubleClick?()
+        guard !event.modifierFlags.contains(.control),
+              !event.modifierFlags.contains(.command) else { return }
+        let location = convert(event.locationInWindow, from: nil)
+        guard bounds.contains(location) else { return }
+
+        switch toggleClickMode {
+        case .singleClick:
+            if event.clickCount >= 1 {
+                onTogglePlayPauseClick?()
+            }
+        case .doubleClick:
+            if event.clickCount == 2 {
+                onTogglePlayPauseClick?()
+            }
         }
     }
 

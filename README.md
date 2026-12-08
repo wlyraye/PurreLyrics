@@ -4,7 +4,7 @@
   <p><strong>Native, pure menu bar lyrics utility for macOS 26.</strong></p>
 
   <p>
-    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/github/v/release/wlyraye/PurreLyrics?label=Release&color=10B981" alt="Latest Release" /></a>
+    <a href="https://github.com/wlyraye/PurreLyrics/releases/latest"><img src="https://img.shields.io/badge/Release-v0.2.0-10B981" alt="Latest Release" /></a>
     <img src="https://img.shields.io/badge/macOS-26.0%2B-111827?logo=apple&logoColor=white" alt="macOS 26+" />
     <img src="https://img.shields.io/badge/Swift-6.2-F05138?logo=swift&logoColor=white" alt="Swift 6.2" />
     <img src="https://img.shields.io/badge/License-MIT-3B82F6" alt="MIT License" />
@@ -62,14 +62,14 @@
    - Play a song in your music app (sign in once first if using Apple Music or Spotify); the menu bar automatically switches to real-time synchronized lyrics, and collapses back to the icon once all music apps quit.
 
 2. **Gestures & Quick Controls**
-   - **Left double-click** the menu bar lyric: Immediately pause or resume the music app currently showing lyrics.
+   - **Left-click** the menu bar lyric (configurable to **Single-click** or **Double-click** in *Settings → General*): Immediately pause or resume the music app currently showing lyrics.
    - **Right-click** the lyric or icon: Open the dropdown to view the active source and song title, control **Previous / Play-Pause / Next**, or open **Settings** and **Quit**.
    - **Hold `⌘` + drag**: Freely adjust PurreLyrics's position in your menu bar.
 
 3. **Personalization**
-   - **Display**: Adjust **Fixed width** (`100–340 pt`), **Font size** (`12 / 13 / 14 pt`), **When paused** (*Collapse to icon* or *Keep last lyric*), **Menu bar icon** (choose between **Star**, **Purrel Head**, **NetEase Music**, **Apple Music**, and **Spotify** monochrome icons), and millisecond **Timing offset**.
+   - **Display**: Adjust **Fixed width** (`100–340 pt`), **Font size** (`12 / 13 / 14 pt`), **When paused** (*Collapse to icon* or *Keep last lyric*), **Menu bar icon** (choose between **Purrel Head**, **Star**, **NetEase Music**, **Apple Music**, and **Spotify** monochrome icons), and millisecond **Timing offset**.
    - **Sources**: Toggle each music source independently, and drag the `≡` handle on the left up or down to set **display priority when multiple sources play simultaneously** (when only one source is playing, that source is always shown).
-   - **General**: Switch interface language (*Follow System / English / 简体中文*) and enable **Launch at login**.
+   - **General**: Choose **Left-click to play/pause** (*Single-click / Double-click*), switch interface language (*Follow System / English / 简体中文*), and enable **Launch at login**.
 
 ---
 

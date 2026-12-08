@@ -194,18 +194,21 @@ struct LyricsSyncEngineTests {
         #expect(prefs.effectiveLyricsOffsetMs == 600)
     }
 
-    @Test("MenuBarIconStyle persists star, Purrel head, and supported source icons")
+    @Test("MenuBarIconStyle defaults to Purrel head first and persists all styles")
     func menuBarIconStylePersistence() {
         let suite = "PurreLyricsTests.MenuBarIconStyle"
         let defaults = UserDefaults(suiteName: suite)!
         defaults.removePersistentDomain(forName: suite)
 
-        let prefs1 = UserPreferences(defaults: defaults)
-        #expect(prefs1.menuBarIconStyle == .star)
+        #expect(MenuBarIconStyle.allCases.first == .purrelyHead)
 
-        prefs1.menuBarIconStyle = .purrelyHead
+        let prefs1 = UserPreferences(defaults: defaults)
+        #expect(prefs1.menuBarIconStyle == .purrelyHead)
+        #expect(prefs1.fontSize == 14)
+
+        prefs1.menuBarIconStyle = .star
         let prefs2 = UserPreferences(defaults: defaults)
-        #expect(prefs2.menuBarIconStyle == .purrelyHead)
+        #expect(prefs2.menuBarIconStyle == .star)
 
         prefs2.menuBarIconStyle = .netEase
         let prefs3 = UserPreferences(defaults: defaults)
@@ -218,6 +221,24 @@ struct LyricsSyncEngineTests {
         prefs4.menuBarIconStyle = .spotify
         let prefs5 = UserPreferences(defaults: defaults)
         #expect(prefs5.menuBarIconStyle == .spotify)
+    }
+
+    @Test("PlaybackToggleClickMode defaults to doubleClick and persists changes")
+    func playbackToggleClickModePersistence() {
+        let suite = "PurreLyricsTests.PlaybackToggleClickMode"
+        let defaults = UserDefaults(suiteName: suite)!
+        defaults.removePersistentDomain(forName: suite)
+
+        let prefs1 = UserPreferences(defaults: defaults)
+        #expect(prefs1.playbackToggleClickMode == .doubleClick)
+
+        prefs1.playbackToggleClickMode = .singleClick
+        let prefs2 = UserPreferences(defaults: defaults)
+        #expect(prefs2.playbackToggleClickMode == .singleClick)
+
+        prefs2.playbackToggleClickMode = .doubleClick
+        let prefs3 = UserPreferences(defaults: defaults)
+        #expect(prefs3.playbackToggleClickMode == .doubleClick)
     }
 }
 
